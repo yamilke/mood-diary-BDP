@@ -310,6 +310,17 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 .checkline { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; font-size: 15px; }
 .checkline input { width: 22px; height: 22px; accent-color: var(--accent); }
 
+/* ===== Свои варианты в чипах и мягкие вопросы ===== */
+.chip-add { margin-top: 8px; }
+.chip-add .sym-actions { margin-top: 0; }
+.chip-add-box { margin-top: 8px; }
+.chip-add-box .row-line { margin-top: 0; }
+.chip-add-box .btn { flex: none; padding: 10px 14px; }
+.guide-hint { margin: 8px 0 4px; }
+.guide-questions { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.guide-questions .q { margin-top: 8px; }
+.guide-questions .ta { margin-bottom: 8px; background: var(--surface-2); }
+
 /* ===== Проявления: пояснения и настройка списка ===== */
 .sym-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 0; }
 .sym-editor { margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-md); }
