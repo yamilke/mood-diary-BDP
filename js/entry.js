@@ -6,7 +6,7 @@
   const S = () => D.store;
 
   const sliderDefs = {
-    mood: { min: 1, max: 10, step: 1, label: 'Настроение' },
+    mood: { min: 0, max: 10, step: 1, label: 'Настроение' },
     anxiety: { min: 0, max: 10, step: 1, label: 'Тревога' },
     energy: { min: 1, max: 10, step: 1, label: 'Энергия' },
     irritability: { min: 1, max: 10, step: 1, label: 'Раздражительность' },
@@ -170,6 +170,53 @@
     }).join('');
   }
 
+  const TAG_GROUPS = {
+    moodTags: { defaults: () => D.data.moodTags, limit: 8, placeholder: 'Например: семья' },
+    anxietyTags: { defaults: () => D.data.anxietyTags, limit: 7, placeholder: 'Например: семья' },
+    anxietyBody: { defaults: () => D.data.anxietyBody, limit: 6, placeholder: 'Например: ком в горле' }
+  };
+
+  function customTagsFor(group) {
+    const learn = S().learning();
+    const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
+    return Array.isArray(ct[group]) ? ct[group] : [];
+  }
+
+  function tagOptionsWith(group, selected) {
+    const meta = TAG_GROUPS[group];
+    const out = [];
+    const seen = new Set();
+    const add = x => {
+      const t = String(x || '').trim();
+      const key = t.toLowerCase();
+      if (!t || seen.has(key)) return;
+      seen.add(key);
+      out.push(t);
+    };
+    (meta.defaults() || []).forEach(add);
+    customTagsFor(group).forEach(add);
+    (selected || []).forEach(add);
+    return out;
+  }
+
+  function chipAddHtml(group) {
+    const meta = TAG_GROUPS[group];
+    return '<div class="chip-add no-print">' +
+      '<div class="sym-actions"><button type="button" class="mini-btn" data-chip-add-toggle="' + group + '">+ Свой вариант</button></div>' +
+      '<div class="chip-add-box" data-chip-add-box="' + group + '" hidden>' +
+      '<div class="row-line"><input class="inp" data-chip-new="' + group + '" placeholder="' + U.esc(meta.placeholder) + '">' +
+      '<button type="button" class="btn primary" data-chip-add-save="' + group + '">Добавить</button></div></div>' +
+      '</div>';
+  }
+
+  function refreshTagGroup(container, group, selected) {
+    const meta = TAG_GROUPS[group];
+    const old = container.querySelector('[data-chip-group="' + group + '"]');
+    if (!old) return;
+    const opts = tagOptionsWith(group, selected);
+    old.outerHTML = chipGroup(group, opts, selected || [], { limit: meta.limit });
+  }
+
   function symptomEditorHtml() {
     const learn = S().learning();
     const options = symptomOptions();
@@ -236,16 +283,25 @@
       '</div></div>' +
 
       section('mood', 'Настроение: что повлияло', moodPreview,
-        chipGroup('moodTags', D.data.moodTags, e.moodTags, { limit: 8 }) +
+        chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
+        chipAddHtml('moodTags') +
+        '<p class="hint guide-hint">Мягкие вопросы: что случилось? что ты почувствовал(а)? что помогло бы?</p>' +
         textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2),
         false) +
 
       section('anxiety', 'Тревога: что и как', anxPreview,
         '<div class="q">Из-за чего тревога?</div>' +
-        chipGroup('anxietyTags', D.data.anxietyTags, e.anxietyTags, { limit: 7 }) +
+        chipGroup('anxietyTags', tagOptionsWith('anxietyTags', e.anxietyTags), e.anxietyTags, { limit: 7 }) +
+        chipAddHtml('anxietyTags') +
         '<div class="q">Как проявляется в теле?</div>' +
-        chipGroup('anxietyBody', D.data.anxietyBody, e.anxietyBody, { limit: 6 }) +
-        textarea('anxietyWhy', e.anxietyWhy, 'Опиши, что тревожило и как это ощущалось', 2),
+        chipGroup('anxietyBody', tagOptionsWith('anxietyBody', e.anxietyBody), e.anxietyBody, { limit: 6 }) +
+        chipAddHtml('anxietyBody') +
+        '<div class="guide-questions">' +
+        '<div class="q">Мягкие вопросы к себе</div>' +
+        textarea('anxietyWhy', e.anxietyWhy, 'Что тревожит? Опиши ситуацию своими словами', 2) +
+        textarea('anxietyThoughts', e.anxietyThoughts, 'Какие мысли или предположения приходят в голову?', 2) +
+        textarea('anxietyHelp', e.anxietyHelp, 'Что могло бы немного поддержать или помочь прямо сейчас?', 2) +
+        '</div>',
         false) +
 
       section('symptoms', 'Проявления: что и как', symPreview,
@@ -443,7 +499,7 @@
 
     const onInput = ev => {
       const el = ev.target;
-      if (el.matches('[data-sym-new]')) return;
+      if (el.matches('[data-sym-new], [data-chip-new]')) return;
       if (el.matches('input[type="range"]')) markRange(el);
       updatePreviews(container, date);
       scheduleSave(container, date);
@@ -453,9 +509,15 @@
     container.addEventListener('input', onInput, opts);
     container.addEventListener('change', onInput, opts);
     container.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter' && ev.target.matches('[data-sym-new]')) {
+      if (ev.key !== 'Enter') return;
+      if (ev.target.matches('[data-sym-new]')) {
         ev.preventDefault();
         const btn = container.querySelector('[data-sym-add-save]');
+        if (btn) btn.click();
+      } else if (ev.target.matches('[data-chip-new]')) {
+        ev.preventDefault();
+        const group = ev.target.getAttribute('data-chip-new');
+        const btn = container.querySelector('[data-chip-add-save="' + group + '"]');
         if (btn) btn.click();
       }
     }, opts);
@@ -487,6 +549,57 @@
         if (row) row.classList.toggle('is-starred', on);
         updatePreviews(container, date);
         scheduleSave(container, date);
+        return;
+      }
+
+      const chipAddToggle = ev.target.closest('[data-chip-add-toggle]');
+      if (chipAddToggle) {
+        const group = chipAddToggle.getAttribute('data-chip-add-toggle');
+        const box = container.querySelector('[data-chip-add-box="' + group + '"]');
+        if (box) {
+          box.hidden = !box.hidden;
+          if (!box.hidden) {
+            const inp = box.querySelector('[data-chip-new]');
+            if (inp) inp.focus();
+          }
+        }
+        return;
+      }
+
+      const chipAddSave = ev.target.closest('[data-chip-add-save]');
+      if (chipAddSave) {
+        const group = chipAddSave.getAttribute('data-chip-add-save');
+        if (!TAG_GROUPS[group]) return;
+        const box = container.querySelector('[data-chip-add-box="' + group + '"]');
+        const inp = box && box.querySelector('[data-chip-new]');
+        const raw = inp ? inp.value.trim() : '';
+        if (!raw) { if (inp) inp.focus(); return; }
+        const existing = tagOptionsWith(group, []).find(x => x.toLowerCase() === raw.toLowerCase());
+        const selected = Array.from(container.querySelectorAll('[data-chip-group="' + group + '"] .chip.is-on')).map(c => c.getAttribute('data-val'));
+        if (existing) {
+          if (!selected.some(x => x.toLowerCase() === existing.toLowerCase())) selected.push(existing);
+          if (inp) inp.value = '';
+          if (box) box.hidden = true;
+          refreshTagGroup(container, group, selected);
+          updatePreviews(container, date);
+          scheduleSave(container, date);
+          D.toast('Уже есть в списке — отметил(а)');
+          return;
+        }
+        const learn = S().learning();
+        if (!learn.customTags || typeof learn.customTags !== 'object') {
+          learn.customTags = { moodTags: [], anxietyTags: [], anxietyBody: [] };
+        }
+        if (!Array.isArray(learn.customTags[group])) learn.customTags[group] = [];
+        learn.customTags[group].push(raw);
+        selected.push(raw);
+        S().save();
+        if (inp) inp.value = '';
+        if (box) box.hidden = true;
+        refreshTagGroup(container, group, selected);
+        updatePreviews(container, date);
+        scheduleSave(container, date);
+        D.toast('Добавлено: ' + raw);
         return;
       }
 

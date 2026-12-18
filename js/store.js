@@ -314,8 +314,27 @@
       hiddenQuestions: [],  // скрытые авто-вопросы: [{ key, text }]
       dismissedWords: [],   // отклонённые подсказки слов из дневника
       customSymptoms: [],   // свои пункты проявлений: ['рассеянность', ...]
-      hiddenSymptoms: []    // скрытые стандартные пункты проявлений
+      hiddenSymptoms: [],   // скрытые стандартные пункты проявлений
+      customTags: {         // свои варианты в чипах записи дня
+        moodTags: [],       // что повлияло на настроение
+        anxietyTags: [],    // из-за чего тревога
+        anxietyBody: []     // как проявляется в теле
+      }
     };
+  }
+
+  function cleanTags(list) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(x => {
+      if (typeof x !== 'string') return;
+      const t = x.trim();
+      const key = t.toLowerCase();
+      if (!t || seen.has(key)) return;
+      seen.add(key);
+      out.push(t);
+    });
+    return out;
   }
 
   function buildLearning(raw) {
@@ -336,8 +355,13 @@
       ? raw.dismissedWords.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
     l.customSymptoms = Array.isArray(raw.customSymptoms)
       ? raw.customSymptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
-    l.hiddenSymptoms = Array.isArray(raw.hiddenSymptoms)
-      ? raw.hiddenSymptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
+    l.hiddenSymptoms = cleanTags(raw.hiddenSymptoms);
+    const ct = raw.customTags && typeof raw.customTags === 'object' && !Array.isArray(raw.customTags) ? raw.customTags : {};
+    l.customTags = {
+      moodTags: cleanTags(ct.moodTags),
+      anxietyTags: cleanTags(ct.anxietyTags),
+      anxietyBody: cleanTags(ct.anxietyBody)
+    };
     return l;
   }
 
@@ -369,6 +393,8 @@
       moodTags: [],
       anxiety: null,
       anxietyWhy: '',
+      anxietyThoughts: '', // мягкий вопрос: какие мысли приходят в голову
+      anxietyHelp: '',     // мягкий вопрос: что могло бы немного помочь
       anxietyTags: [],
       anxietyBody: [],
       symptoms: [],        // выбранные проявления (чипы)
@@ -432,6 +458,8 @@
     }
     out.triad = normalizeTriad(e.triad);
     out.questions = Array.isArray(e.questions) ? e.questions.slice() : [];
+    out.anxietyThoughts = typeof e.anxietyThoughts === 'string' ? e.anxietyThoughts : (e.anxietyThoughts == null ? '' : String(e.anxietyThoughts));
+    out.anxietyHelp = typeof e.anxietyHelp === 'string' ? e.anxietyHelp : (e.anxietyHelp == null ? '' : String(e.anxietyHelp));
     return out;
   }
 

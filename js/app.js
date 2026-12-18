@@ -79,7 +79,7 @@
     window.scrollTo(0, 0);
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
-      triad: 'Триада', analysis: 'Анализ', report: 'Отчёт', settings: 'Настройки'
+      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', settings: 'Настройки'
     })[name] + ' · Дневник состояния';
   }
 

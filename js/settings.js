@@ -60,6 +60,29 @@
     return html;
   }
 
+  const TAG_GROUP_LABELS = {
+    moodTags: 'Настроение: что повлияло',
+    anxietyTags: 'Тревога: из-за чего',
+    anxietyBody: 'Тревога: как в теле'
+  };
+
+  function customTagsHtml(learn) {
+    const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
+    const rows = [];
+    for (const group of ['moodTags', 'anxietyTags', 'anxietyBody']) {
+      const list = Array.isArray(ct[group]) ? ct[group] : [];
+      list.forEach((tag, i) => {
+        rows.push('<div class="learn-row"><span class="learn-text">' + U.esc(tag) +
+          ' <span class="learn-meta">' + U.esc(TAG_GROUP_LABELS[group]) + '</span></span>' +
+          '<button type="button" class="mini-btn" data-del-custom-tag="' + group + ':' + i + '">удалить</button></div>');
+      });
+    }
+    if (!rows.length) {
+      return '<p class="hint" data-taglearn-empty>Своих вариантов пока нет. Их можно добавить в записи дня — кнопкой «+ Свой вариант» в блоках «Настроение» и «Тревога».</p>';
+    }
+    return rows.join('');
+  }
+
   function suggestionsHtml() {
     if (!D.analyze || !D.analyze.suggestWords) return '';
     const list = D.analyze.suggestWords(D.store.range(180));
@@ -110,8 +133,11 @@
       '</div></div></div>';
 
     const learn = D.store.learning();
+    const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
+    const customTagCount = ['moodTags', 'anxietyTags', 'anxietyBody']
+      .reduce((n, g) => n + (Array.isArray(ct[g]) ? ct[g].length : 0), 0);
     const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length +
-      learn.hiddenQuestions.length + learn.customSymptoms.length + learn.hiddenSymptoms.length;
+      learn.hiddenQuestions.length + learn.customSymptoms.length + learn.hiddenSymptoms.length + customTagCount;
     html += '<details class="card"><summary><span class="card-title">Настройка алгоритма</span>' +
       '<span class="card-preview">' + (learnCount ? 'изменено: ' + learnCount : 'авто') + '</span></summary>' +
       '<div class="card-body">' +
@@ -129,6 +155,8 @@
       '<div id="mutedList">' + mutedListHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Проявления: свои пункты</div>' +
       '<div id="symLearnList">' + customSymptomsHtml(learn) + '</div></div>' +
+      '<div class="learn-section"><div class="q-sub">Свои варианты в чипах</div>' +
+      '<div id="tagLearnList">' + customTagsHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Скрытые вопросы</div>' +
       '<div id="hiddenList">' + hiddenListHtml(learn) + '</div></div>' +
       '</div></details>';
@@ -260,6 +288,19 @@
         D.store.save();
         container.querySelector('#hiddenList').innerHTML = hiddenListHtml(learn);
         D.toast('Вопрос снова показывается');
+        return;
+      }
+
+      const delCustomTag = ev.target.closest('[data-del-custom-tag]');
+      if (delCustomTag) {
+        const parts = (delCustomTag.getAttribute('data-del-custom-tag') || '').split(':');
+        const group = parts[0], idx = parseInt(parts[1], 10);
+        if (learn.customTags && Array.isArray(learn.customTags[group]) && idx >= 0) {
+          learn.customTags[group].splice(idx, 1);
+          D.store.save();
+          container.querySelector('#tagLearnList').innerHTML = customTagsHtml(learn);
+          D.toast('Вариант убран');
+        }
         return;
       }
 

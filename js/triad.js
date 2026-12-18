@@ -1,4 +1,4 @@
-/* Отдельная вкладка «Триада»: разбор дня по КПТ или АСТ. Данные хранятся в записи дня. */
+/* Вкладка «Осознание»: разбор дня по триаде КПТ или АСТ. Данные хранятся в записи дня. */
 (function () {
   'use strict';
   const D = (window.D = window.D || {});
@@ -45,6 +45,8 @@
     const notes = [];
     if ((e.moodWhy || '').trim()) notes.push('настроение: ' + e.moodWhy.trim());
     if ((e.anxietyWhy || '').trim()) notes.push('тревога: ' + e.anxietyWhy.trim());
+    if ((e.anxietyThoughts || '').trim()) notes.push('мысли при тревоге: ' + e.anxietyThoughts.trim());
+    if ((e.anxietyHelp || '').trim()) notes.push('что помогает: ' + e.anxietyHelp.trim());
     for (const label of e.symptoms) {
       const d = e.symptomDetails[label];
       if (!d) continue;
@@ -81,9 +83,9 @@
     }
     if (mode === 'act') {
       return {
-        openness: symWhy.join('; ') || (e.anxietyWhy || '').trim() || (e.moodWhy || '').trim(),
+        openness: symWhy.join('; ') || (e.anxietyWhy || '').trim() || (e.anxietyThoughts || '').trim() || (e.moodWhy || '').trim(),
         awareness: [e.symptoms.join(', '), symHow.join('; ')].filter(Boolean).join(' — '),
-        action: e.good.length ? e.good.join(', ') : (e.questions.length ? e.questions[0] : (e.diary || '').trim())
+        action: e.good.length ? e.good.join(', ') : (e.anxietyHelp || '').trim() || (e.questions.length ? e.questions[0] : (e.diary || '').trim())
       };
     }
     const emot = [];
@@ -91,7 +93,7 @@
     if (e.anxiety != null) emot.push('тревога ' + U.num(e.anxiety, 0) + '/10');
     if (e.symptoms.length) emot.push(e.symptoms.join(', '));
     if (e.energy != null) emot.push('энергия ' + U.num(e.energy, 0) + '/10');
-    const thought = [e.moodWhy, e.anxietyWhy].map(s => (s || '').trim()).filter(Boolean).join('; ');
+    const thought = [e.moodWhy, e.anxietyWhy, e.anxietyThoughts].map(s => (s || '').trim()).filter(Boolean).join('; ');
     const behavior = (e.diary || '').trim() || (e.panicNote || '').trim() ||
       (e.good.length ? 'Хорошие моменты: ' + e.good.join(', ') : '');
     return {
@@ -121,8 +123,8 @@
     }).join('');
 
     const html = '' +
-      '<div class="view-head"><h1>Триада</h1>' +
-      '<p class="sub">КПТ и АСТ: разложить состояние на три части. Это не диагноз и не медицинский совет — способ увидеть связь мыслей, чувств и действий.</p></div>' +
+      '<div class="view-head"><h1>Осознание</h1>' +
+      '<p class="sub">Триада КПТ или АСТ: заметить, что было в мыслях и чувствах, какой был поступок и что можно изменить. Это не диагноз и не медицинский совет.</p></div>' +
 
       '<div class="daynav">' +
       '<button type="button" class="nav-btn" data-goto="#/triad/' + prev + '" aria-label="Предыдущий день">‹</button>' +

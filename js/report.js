@@ -169,7 +169,7 @@
     // компактные графики в одной карточке
     const mins = [];
     if (a.mood.n) mins.push(mini('Настроение', U.num(a.mood.avg) + '/10',
-      chart(daySeries(a, e => e.mood), { min: 1, max: 10, tone: moodTone })));
+      chart(daySeries(a, e => e.mood), { min: 0, max: 10, tone: moodTone })));
     if (a.anxiety.n) mins.push(mini('Тревога', U.num(a.anxiety.avg) + '/10',
       chart(daySeries(a, e => e.anxiety), { min: 0, max: 10, tone: anxTone })));
     if (a.sleep.n) mins.push(mini('Сон', U.num(a.sleep.avg) + ' ч',
@@ -273,7 +273,7 @@
 
     if (a.mood.n) {
       html += '<div class="rep-block"><h2>Настроение</h2>' +
-        chart(daySeries(a, e => e.mood), { min: 1, max: 10, tone: moodTone }) +
+        chart(daySeries(a, e => e.mood), { min: 0, max: 10, tone: moodTone }) +
         '<p class="rep-note">Среднее ' + U.num(a.mood.avg) + '/10, минимум ' + U.num(a.mood.min, 0) +
         ', максимум ' + U.num(a.mood.max, 0) + '.' +
         (a.mood.trend != null ? ' Динамика: ' + (a.mood.trend > 0 ? '+' : '') + U.num(a.mood.trend) + ' за период.' : '') + '</p></div>';

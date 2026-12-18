@@ -38,7 +38,8 @@
       hiddenQuestions: (l && Array.isArray(l.hiddenQuestions) && l.hiddenQuestions) || [],
       dismissedWords: (l && Array.isArray(l.dismissedWords) && l.dismissedWords) || [],
       customSymptoms: (l && Array.isArray(l.customSymptoms) && l.customSymptoms) || [],
-      hiddenSymptoms: (l && Array.isArray(l.hiddenSymptoms) && l.hiddenSymptoms) || []
+      hiddenSymptoms: (l && Array.isArray(l.hiddenSymptoms) && l.hiddenSymptoms) || [],
+      customTags: (l && l.customTags && typeof l.customTags === 'object') ? l.customTags : {}
     };
   }
 
@@ -138,7 +139,7 @@
           return [k, d.why, d.how].filter(Boolean).join(' ');
         }).join('\n')
       : '';
-    return [e.moodWhy, e.anxietyWhy, e.panicNote, e.diary,
+    return [e.moodWhy, e.anxietyWhy, e.anxietyThoughts, e.anxietyHelp, e.panicNote, e.diary,
       (e.symptoms || []).join(' '), symDetails,
       (e.meds || []).map(m => m.effect).join(' ')]
       .filter(Boolean).join('\n');
@@ -156,6 +157,8 @@
         if ((d.why || '').trim() || (d.how || '').trim()) return true;
       }
     }
+    if ((e.anxietyWhy || '').trim()) return true;
+    if ((e.anxietyThoughts || '').trim() || (e.anxietyHelp || '').trim()) return true;
     if ((e.appetite || '').trim() || e.panic) return true;
     if ((e.panicNote || '').trim()) return true;
     const sl = e.sleep || {};
@@ -819,6 +822,11 @@
     (l.customSymptoms || []).forEach(x => tokenize(x).forEach(t => {
       if (t.length >= 4) tagStems.add(stem(t));
     }));
+    ['moodTags', 'anxietyTags', 'anxietyBody'].forEach(g => {
+      ((l.customTags && l.customTags[g]) || []).forEach(x => tokenize(x).forEach(t => {
+        if (t.length >= 4) tagStems.add(stem(t));
+      }));
+    });
 
     const map = new Map(); // stem -> { forms: Map, dates: Set }
     for (const e of entries) {
