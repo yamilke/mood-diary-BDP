@@ -1,5 +1,5 @@
 /* Офлайн-режим: кэшируем оболочку приложения. */
-const CACHE = 'mooddiary-v11';
+const CACHE = 'mooddiary-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './js/entry.js',
   './js/history.js',
   './js/report.js',
+  './js/triad.js',
   './js/settings.js',
   './js/app.js',
   './manifest.webmanifest',
@@ -22,7 +23,9 @@ const ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then(c => Promise.all(ASSETS.map(url => c.add(url).catch(() => {}))))
+      .then(() => self.skipWaiting())
   );
 });
 

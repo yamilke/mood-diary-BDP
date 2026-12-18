@@ -40,6 +40,26 @@
       '<button type="button" class="mini-btn" data-unhide="' + i + '">вернуть</button></div>').join('');
   }
 
+  function customSymptomsHtml(learn) {
+    const custom = learn.customSymptoms || [];
+    const hidden = learn.hiddenSymptoms || [];
+    if (!custom.length && !hidden.length) {
+      return '<p class="hint" data-symlearn-empty>Своих пунктов проявлений нет. Их можно добавлять и убирать прямо в записи дня — в разделе «Проявления: что и как».</p>';
+    }
+    let html = '';
+    if (custom.length) {
+      html += custom.map((t, i) =>
+        '<div class="learn-row"><span class="learn-text">' + U.esc(t) + ' <span class="learn-meta">свой пункт</span></span>' +
+        '<button type="button" class="mini-btn" data-del-custom-sym="' + i + '">удалить</button></div>').join('');
+    }
+    if (hidden.length) {
+      html += hidden.map((t, i) =>
+        '<div class="learn-row"><span class="learn-text">' + U.esc(t) + ' <span class="learn-meta">скрыт</span></span>' +
+        '<button type="button" class="mini-btn" data-unhide-sym="' + i + '">вернуть</button></div>').join('');
+    }
+    return html;
+  }
+
   function suggestionsHtml() {
     if (!D.analyze || !D.analyze.suggestWords) return '';
     const list = D.analyze.suggestWords(D.store.range(180));
@@ -90,7 +110,8 @@
       '</div></div></div>';
 
     const learn = D.store.learning();
-    const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length + learn.hiddenQuestions.length;
+    const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length +
+      learn.hiddenQuestions.length + learn.customSymptoms.length + learn.hiddenSymptoms.length;
     html += '<details class="card"><summary><span class="card-title">Настройка алгоритма</span>' +
       '<span class="card-preview">' + (learnCount ? 'изменено: ' + learnCount : 'авто') + '</span></summary>' +
       '<div class="card-body">' +
@@ -106,6 +127,8 @@
       '<div class="learn-row" id="dismissedRow">' + dismissedRowHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Отключённые симптомы</div>' +
       '<div id="mutedList">' + mutedListHtml(learn) + '</div></div>' +
+      '<div class="learn-section"><div class="q-sub">Проявления: свои пункты</div>' +
+      '<div id="symLearnList">' + customSymptomsHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Скрытые вопросы</div>' +
       '<div id="hiddenList">' + hiddenListHtml(learn) + '</div></div>' +
       '</div></details>';
@@ -140,27 +163,34 @@
     const s = D.store.settings();
     const learn = D.store.learning();
 
-    container.querySelector('#setName').addEventListener('input', U.debounce(function () {
-      s.name = this.value.trim();
+    const nameEl = container.querySelector('#setName');
+    const saveName = val => { s.name = String(val || '').trim(); D.store.save(); };
+    nameEl.addEventListener('input', () => saveName(nameEl.value), { signal });
+    nameEl.addEventListener('change', () => saveName(nameEl.value), { signal });
+
+    // лекарства: читаем строки из DOM в момент сохранения,
+    // чтобы быстрый уход с экрана или удаление другой строки не теряли ввод
+    const saveMeds = () => {
+      s.meds = Array.from(container.querySelectorAll('[data-med-id]')).map(r => ({
+        id: r.getAttribute('data-med-id'),
+        name: r.querySelector('[data-med-name]').value.trim(),
+        dose: r.querySelector('[data-med-dose]').value.trim()
+      })).filter(m => m.name);
       D.store.save();
-    }, 400), { signal });
+    };
 
     container.addEventListener('click', ev => {
       const del = ev.target.closest('[data-del-med]');
       if (del) {
         const row = del.closest('[data-med-id]');
-        const id = row.getAttribute('data-med-id');
-        s.meds = s.meds.filter(m => m.id !== id);
-        D.store.save();
         row.remove();
+        saveMeds();
         return;
       }
 
       if (ev.target.closest('#addMed')) {
         const host = container.querySelector('#medListEdit');
         const id = U.uid();
-        s.meds.push({ id, name: '', dose: '' });
-        D.store.save();
         host.insertAdjacentHTML('beforeend',
           '<div class="row-line" data-med-id="' + id + '">' +
           '<input class="inp" data-med-name placeholder="Название">' +
@@ -172,13 +202,13 @@
         return;
       }
 
-      const theme = ev.target.closest('[data-theme]');
+      const theme = ev.target.closest('[data-theme-group] [data-theme]');
       if (theme) {
         const t = theme.getAttribute('data-theme');
         s.theme = t;
         D.store.save();
         D.applyTheme();
-        container.querySelectorAll('[data-theme]').forEach(c => c.classList.toggle('is-on', c === theme));
+        container.querySelectorAll('[data-theme-group] [data-theme]').forEach(c => c.classList.toggle('is-on', c === theme));
         return;
       }
 
@@ -230,6 +260,26 @@
         D.store.save();
         container.querySelector('#hiddenList').innerHTML = hiddenListHtml(learn);
         D.toast('Вопрос снова показывается');
+        return;
+      }
+
+      const delCustomSym = ev.target.closest('[data-del-custom-sym]');
+      if (delCustomSym) {
+        const i = parseInt(delCustomSym.getAttribute('data-del-custom-sym'), 10);
+        learn.customSymptoms.splice(i, 1);
+        D.store.save();
+        container.querySelector('#symLearnList').innerHTML = customSymptomsHtml(learn);
+        D.toast('Пункт убран');
+        return;
+      }
+
+      const unhideSym = ev.target.closest('[data-unhide-sym]');
+      if (unhideSym) {
+        const i = parseInt(unhideSym.getAttribute('data-unhide-sym'), 10);
+        learn.hiddenSymptoms.splice(i, 1);
+        D.store.save();
+        container.querySelector('#symLearnList').innerHTML = customSymptomsHtml(learn);
+        D.toast('Стандартный пункт возвращён');
         return;
       }
 
@@ -293,6 +343,7 @@
       if (ev.target.closest('#btnClear')) {
         if (confirm('Удалить все записи? Это нельзя отменить. Сначала лучше скачать бэкап.')) {
           D.store.clearAll();
+          D.applyTheme();
           D.toast('Все данные удалены');
           D.navigate('#/today');
         }
@@ -301,26 +352,26 @@
     }, { signal });
 
     // обновление названий лекарств
-    const updateMeds = U.debounce(() => {
-      const rows = container.querySelectorAll('[data-med-id]');
-      s.meds = Array.from(rows).map(r => ({
-        id: r.getAttribute('data-med-id'),
-        name: r.querySelector('[data-med-name]').value.trim(),
-        dose: r.querySelector('[data-med-dose]').value.trim()
-      })).filter(m => m.name);
-      D.store.save();
-    }, 400);
     container.addEventListener('input', ev => {
-      if (ev.target.matches('[data-med-name],[data-med-dose]')) updateMeds();
+      if (ev.target.matches('[data-med-name],[data-med-dose]')) saveMeds();
+    }, { signal });
+    container.addEventListener('change', ev => {
+      if (ev.target.matches('[data-med-name],[data-med-dose]')) saveMeds();
     }, { signal });
 
     container.querySelector('#fileImport').addEventListener('change', function () {
       const file = this.files && this.files[0];
       if (!file) return;
+      this.value = '';
+      if (D.store.count() > 0 &&
+          !confirm('Загрузить бэкап? Текущие записи на этом устройстве будут заменены данными из файла.')) {
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         try {
           const n = D.store.importJSON(String(reader.result));
+          D.applyTheme();
           D.toast('Загружено записей: ' + n);
           D.navigate('#/history');
         } catch (err) {

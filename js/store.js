@@ -22,6 +22,11 @@
   const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
   const medEffects = ['помогло', 'без изменений', 'побочка', 'не принял'];
 
+  // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
+  const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
+    'тревожные мысли', 'паника', 'апатия', 'подавленность', 'раздражительность',
+    'эмоциональные качели', 'чувство пустоты', 'навязчивые мысли'];
+
   /* ---------- Словарь побочных эффектов ----------
      Термины — канонические названия. Алиасы — формы и синонимы для поиска.
      Правила:
@@ -292,6 +297,7 @@
         name: '',
         theme: 'auto',
         reportDays: 14,
+        triadMode: 'cbt',
         meds: []   // [{id, name, dose}]
       },
       entries: {}, // { 'YYYY-MM-DD': entry }
@@ -306,7 +312,9 @@
       customAliases: [],    // свои слова: [{ alias: 'мутит', term: 'тошнота' }]
       mutedTerms: [],       // отключённые симптомы: ['тошнота', ...]
       hiddenQuestions: [],  // скрытые авто-вопросы: [{ key, text }]
-      dismissedWords: []    // отклонённые подсказки слов из дневника
+      dismissedWords: [],   // отклонённые подсказки слов из дневника
+      customSymptoms: [],   // свои пункты проявлений: ['рассеянность', ...]
+      hiddenSymptoms: []    // скрытые стандартные пункты проявлений
     };
   }
 
@@ -326,7 +334,31 @@
           .filter(Boolean) : [];
     l.dismissedWords = Array.isArray(raw.dismissedWords)
       ? raw.dismissedWords.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
+    l.customSymptoms = Array.isArray(raw.customSymptoms)
+      ? raw.customSymptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
+    l.hiddenSymptoms = Array.isArray(raw.hiddenSymptoms)
+      ? raw.hiddenSymptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
     return l;
+  }
+
+  function defaultTriad() {
+    return {
+      cbt: { thought: '', emotion: '', behavior: '' },
+      act: { openness: '', awareness: '', action: '' }
+    };
+  }
+
+  function normalizeTriad(raw) {
+    const out = defaultTriad();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const mode of ['cbt', 'act']) {
+      const src = raw[mode];
+      if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+      for (const key of Object.keys(out[mode])) {
+        out[mode][key] = typeof src[key] === 'string' ? src[key] : (src[key] == null ? '' : String(src[key]));
+      }
+    }
+    return out;
   }
 
   function blankEntry(date) {
@@ -339,6 +371,8 @@
       anxietyWhy: '',
       anxietyTags: [],
       anxietyBody: [],
+      symptoms: [],        // выбранные проявления (чипы)
+      symptomDetails: {},  // { 'тревога': { why: 'почему', how: 'как проявляется' } }
       energy: null,
       irritability: null,
       appetite: '',
@@ -347,6 +381,8 @@
       sleep: { hours: null, bed: '', wake: '', awakenings: null, remember: '', dream: '', quality: null },
       meds: [],           // [{id, name, dose, time, effect}]
       good: [],           // ['...']
+      goodStarred: [],    // тексты хороших моментов, выделенных ★
+      triad: defaultTriad(), // КПТ / АСТ триада дня
       diary: '',
       questions: [],      // ['...']
       updatedAt: null
@@ -359,12 +395,43 @@
     if (!e || typeof e !== 'object') return b;
     const out = Object.assign({}, b, e);
     out.sleep = Object.assign({}, b.sleep, e.sleep || {});
-    out.moodTags = Array.isArray(e.moodTags) ? e.moodTags : [];
-    out.anxietyTags = Array.isArray(e.anxietyTags) ? e.anxietyTags : [];
-    out.anxietyBody = Array.isArray(e.anxietyBody) ? e.anxietyBody : [];
-    out.meds = Array.isArray(e.meds) ? e.meds.map(m => Object.assign({ id: U.uid(), name: '', dose: '', time: '', effect: '' }, m)) : [];
-    out.good = Array.isArray(e.good) ? e.good : [];
-    out.questions = Array.isArray(e.questions) ? e.questions : [];
+    out.moodTags = Array.isArray(e.moodTags) ? e.moodTags.slice() : [];
+    out.anxietyTags = Array.isArray(e.anxietyTags) ? e.anxietyTags.slice() : [];
+    out.anxietyBody = Array.isArray(e.anxietyBody) ? e.anxietyBody.slice() : [];
+    out.symptoms = Array.isArray(e.symptoms) ? e.symptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
+    out.symptomDetails = {};
+    if (e.symptomDetails && typeof e.symptomDetails === 'object' && !Array.isArray(e.symptomDetails)) {
+      for (const key of Object.keys(e.symptomDetails)) {
+        const d = e.symptomDetails[key];
+        if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
+        const why = d.why == null ? '' : String(d.why);
+        const how = d.how == null ? '' : String(d.how);
+        if (why.trim() || how.trim()) out.symptomDetails[key] = { why, how };
+      }
+    }
+    out.meds = Array.isArray(e.meds)
+      ? e.meds.map(m => Object.assign({ id: U.uid(), name: '', dose: '', time: '', effect: '' }, m && typeof m === 'object' ? m : {}))
+      : [];
+    out.good = [];
+    out.goodStarred = [];
+    const starred = new Set(Array.isArray(e.goodStarred)
+      ? e.goodStarred.filter(x => typeof x === 'string').map(x => x.trim()).filter(Boolean) : []);
+    if (Array.isArray(e.good)) {
+      for (const g of e.good) {
+        let text = '';
+        if (typeof g === 'string') text = g;
+        else if (g && typeof g === 'object') {
+          text = typeof g.text === 'string' ? g.text : '';
+          if (g.star) starred.add(text.trim());
+        }
+        text = text.trim();
+        if (!text) continue;
+        out.good.push(text);
+        if (starred.has(text) && !out.goodStarred.includes(text)) out.goodStarred.push(text);
+      }
+    }
+    out.triad = normalizeTriad(e.triad);
+    out.questions = Array.isArray(e.questions) ? e.questions.slice() : [];
     return out;
   }
 
@@ -392,11 +459,26 @@
       s.createdAt = parsed.createdAt || s.createdAt;
       s.settings = Object.assign(s.settings, parsed.settings || {});
       s.learning = buildLearning(parsed.learning);
-      s.settings.meds = Array.isArray(parsed.settings.meds) ? parsed.settings.meds : [];
-      const entries = parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {};
+      const rawMeds = parsed.settings && parsed.settings.meds;
+      const medIds = new Set();
+      s.settings.meds = Array.isArray(rawMeds)
+        ? rawMeds.filter(m => m && typeof m === 'object').map(m => {
+            let id = m.id != null ? String(m.id) : '';
+            if (!id || medIds.has(id)) id = U.uid();
+            medIds.add(id);
+            return { id, name: String(m.name || ''), dose: String(m.dose || '') };
+          }).filter(m => m.name.trim() || m.dose.trim())
+        : [];
+      const entries = parsed.entries && typeof parsed.entries === 'object' && !Array.isArray(parsed.entries) ? parsed.entries : {};
       for (const date of Object.keys(entries)) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-        s.entries[date] = normalizeEntry(entries[date], date);
+        if (!U.isISODate(date)) continue;
+        const raw = entries[date];
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+        const out = normalizeEntry(raw, date);
+        const hasData = D.analyze && D.analyze.hasContent ? D.analyze.hasContent(out) : true;
+        if (!out.updatedAt && hasData) out.updatedAt = Date.now();
+        if (!out.updatedAt && !hasData) continue;
+        s.entries[date] = out;
       }
       return s;
     },
@@ -404,9 +486,11 @@
     save() {
       try {
         localStorage.setItem(KEY, JSON.stringify(this.state));
+        this.lastSaveOk = true;
         return true;
       } catch (e) {
         console.error('Не удалось сохранить', e);
+        this.lastSaveOk = false;
         D.toast && D.toast('Не удалось сохранить — возможно, закончилось место');
         return false;
       }
@@ -449,7 +533,7 @@
         .map(d => normalizeEntry(this.state.entries[d], d));
     },
 
-    count() { return Object.keys(this.state.entries).length; },
+    count() { return Object.keys(this.state.entries).filter(d => this.hasEntry(d)).length; },
 
     settings() { return this.state.settings; },
 
@@ -469,12 +553,13 @@
     importJSON(text) {
       const parsed = JSON.parse(text);
       const data = parsed && parsed.data ? parsed.data : parsed;
-      if (!data || typeof data !== 'object' || !data.entries) {
+      if (!data || typeof data !== 'object' || !data.entries ||
+          typeof data.entries !== 'object' || Array.isArray(data.entries)) {
         throw new Error('Это не файл дневника');
       }
       this.state = this.migrate(data);
       this.save();
-      return Object.keys(this.state.entries).length;
+      return this.count();
     },
 
     clearAll() {
@@ -485,7 +570,7 @@
 
   D.store = store;
   D.data = {
-    moodTags, anxietyTags, anxietyBody, appetites, dreamMemory, medEffects,
+    moodTags, anxietyTags, anxietyBody, appetites, dreamMemory, medEffects, defaultSymptoms,
     sideEffectTerms, sideEffectAliases,
     blankEntry, normalizeEntry
   };

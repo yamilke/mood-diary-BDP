@@ -28,6 +28,13 @@
     return toISO(d);
   }
 
+  /** Проверка, что строка — существующая календарная дата YYYY-MM-DD. */
+  function isISODate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const d = parseISO(s);
+    return !isNaN(d.getTime()) && toISO(d) === s;
+  }
+
   function daysBetween(aISO, bISO) {
     return Math.round((parseISO(bISO) - parseISO(aISO)) / 86400000);
   }
@@ -128,7 +135,7 @@
 
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
-    pad, toISO, parseISO, todayISO, addDays, daysBetween,
+    pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, debounce, plural, num
   };

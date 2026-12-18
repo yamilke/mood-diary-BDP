@@ -49,10 +49,21 @@
     const r = parseRoute();
     const name = r.name;
 
+    // «сырые» и несуществующие даты (2026-02-31, 0000-00-00…) не открываем
+    if (name === 'entry' && !U.isISODate(r.params[0] || '')) {
+      location.replace('#/today');
+      return;
+    }
+    if (name === 'triad' && r.params[0] && !U.isISODate(r.params[0])) {
+      location.replace('#/triad');
+      return;
+    }
+
     const map = {
       today: () => D.views.entry.render(view, U.todayISO(), signal),
       entry: () => D.views.entry.render(view, /^\d{4}-\d{2}-\d{2}$/.test(r.params[0] || '') ? r.params[0] : U.todayISO(), signal),
       history: () => D.views.history.render(view, signal),
+      triad: () => D.views.triad.render(view, signal, r.params[0] || U.todayISO()),
       analysis: () => D.views.analysis.render(view, signal),
       report: () => D.views.report.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
@@ -68,7 +79,7 @@
     window.scrollTo(0, 0);
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
-      analysis: 'Анализ', report: 'Отчёт', settings: 'Настройки'
+      triad: 'Триада', analysis: 'Анализ', report: 'Отчёт', settings: 'Настройки'
     })[name] + ' · Дневник состояния';
   }
 

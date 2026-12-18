@@ -69,7 +69,9 @@
       const btn = ev.target.closest('#jumpBtn');
       if (btn) {
         const inp = container.querySelector('#jumpDate');
-        if (inp && inp.value) D.navigate('#/entry/' + inp.value);
+        const val = inp && inp.value;
+        if (!U.isISODate(val || '')) { D.toast('Выбери корректную дату'); return; }
+        D.navigate('#/entry/' + val);
       }
     }, { signal });
   }

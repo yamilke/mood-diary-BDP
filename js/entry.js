@@ -108,6 +108,92 @@
       '</div>';
   }
 
+  function goodRowHtml(value, starred) {
+    return '<div class="row-line good-row" data-row="good">' +
+      '<button type="button" class="good-star' + (starred ? ' is-on' : '') + '" data-star-good aria-pressed="' + (starred ? 'true' : 'false') + '" aria-label="Выделить хороший момент">★</button>' +
+      '<input class="inp" data-lfield="good" placeholder="Что хорошего было?" value="' + U.esc(value || '') + '">' +
+      '<button type="button" class="row-del" data-del-row aria-label="Удалить">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
+      '</div>';
+  }
+
+  /* ---------- проявления: свои пункты и пояснения «почему / как» ---------- */
+
+  function symptomOptions() {
+    const learn = S().learning();
+    const hidden = new Set((learn.hiddenSymptoms || []).map(x => String(x).toLowerCase()));
+    const seen = new Set();
+    const out = [];
+    const add = (label) => {
+      const t = String(label || '').trim();
+      const key = t.toLowerCase();
+      if (!t || seen.has(key) || hidden.has(key)) return;
+      seen.add(key);
+      out.push(t);
+    };
+    (D.data.defaultSymptoms || []).forEach(add);
+    (learn.customSymptoms || []).forEach(add);
+    return out;
+  }
+
+  function symptomOptionsWith(selected) {
+    const opts = symptomOptions();
+    const seen = new Set(opts.map(x => x.toLowerCase()));
+    const extra = (selected || []).filter(x => x && !seen.has(String(x).toLowerCase()));
+    return opts.concat(extra);
+  }
+
+  function symptomDetailsFromDom(container) {
+    const map = {};
+    container.querySelectorAll('[data-sym-follow]').forEach(box => {
+      const label = box.getAttribute('data-sym-follow');
+      const whyEl = box.querySelector('[data-sym-why]');
+      const howEl = box.querySelector('[data-sym-how]');
+      const why = whyEl ? whyEl.value : '';
+      const how = howEl ? howEl.value : '';
+      if (label && (why.trim() || how.trim())) map[label] = { why, how };
+    });
+    return map;
+  }
+
+  function symptomFollowupsHtml(labels, details) {
+    if (!labels || !labels.length) return '';
+    return '<div class="q">Почему и как проявляется?</div>' + labels.map(label => {
+      const d = (details && details[label]) || {};
+      return '<div class="sym-follow" data-sym-follow="' + U.esc(label) + '">' +
+        '<div class="sym-follow-title">' + U.esc(label) + '</div>' +
+        '<label class="field"><span>Почему?</span>' +
+        '<input class="inp" data-sym-why placeholder="Из-за чего или отчего, по-твоему?" value="' + U.esc(d.why || '') + '"></label>' +
+        '<label class="field"><span>Как проявляется?</span>' +
+        '<input class="inp" data-sym-how placeholder="Что заметил(а), что делаешь?" value="' + U.esc(d.how || '') + '"></label>' +
+        '</div>';
+    }).join('');
+  }
+
+  function symptomEditorHtml() {
+    const learn = S().learning();
+    const options = symptomOptions();
+    const hidden = learn.hiddenSymptoms || [];
+    const rows = options.map(label =>
+      '<div class="sym-editor-row"><span>' + U.esc(label) + '</span>' +
+      '<button type="button" class="mini-btn" data-sym-remove="' + U.esc(label) + '">убрать</button></div>'
+    ).join('');
+    return '<p class="hint">Убери лишние пункты или добавь свои — список сохранится на телефоне.</p>' +
+      '<div class="sym-editor-list">' + (rows || '<p class="hint">Список пуст — добавь свой пункт.</p>') + '</div>' +
+      (hidden.length ? '<button type="button" class="mini-btn" data-sym-reset>Вернуть стандартные</button>' : '');
+  }
+
+  function refreshSymptomUi(container, date, selected, details) {
+    const chipsEl = container.querySelector('[data-symptom-chips]');
+    if (chipsEl) chipsEl.innerHTML = chipGroup('symptoms', symptomOptionsWith(selected), selected || []);
+    const editorEl = container.querySelector('[data-sym-editor]');
+    if (editorEl) editorEl.innerHTML = symptomEditorHtml();
+    const followEl = container.querySelector('[data-sym-followups]');
+    if (followEl) followEl.innerHTML = symptomFollowupsHtml(selected || [], details || {});
+    updatePreviews(container, date);
+    save(container, date);
+  }
+
   /* ---------- рендер ---------- */
 
   function render(container, date, signal) {
@@ -123,7 +209,10 @@
     const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : ''].filter(Boolean).join(' · ');
     const sleepPreview = e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' : '';
     const medPreview = e.meds.length ? e.meds.map(m => m.name).filter(Boolean).join(', ') : '';
-    const goodPreview = e.good.filter(Boolean).length ? trim(e.good.filter(Boolean)[0], 30) : '';
+    const goodPreview = e.good.filter(Boolean).length
+      ? (e.goodStarred && e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim(e.good.filter(Boolean)[0], 26)
+      : '';
+    const symPreview = e.symptoms.length ? e.symptoms.slice(0, 2).join(', ') : '';
     const qPreview = e.questions.filter(Boolean).length ? e.questions.filter(Boolean).length + ' шт.' : '';
 
     const html = '' +
@@ -159,6 +248,20 @@
         textarea('anxietyWhy', e.anxietyWhy, 'Опиши, что тревожило и как это ощущалось', 2),
         false) +
 
+      section('symptoms', 'Проявления: что и как', symPreview,
+        '<p class="hint">Отметь, что было. Для каждого пункта появится форма «почему?» и «как проявляется?». Список можно дополнить или сократить.</p>' +
+        '<div data-symptom-chips>' + chipGroup('symptoms', symptomOptionsWith(e.symptoms), e.symptoms) + '</div>' +
+        '<div class="sym-actions no-print">' +
+        '<button type="button" class="mini-btn" data-sym-edit-toggle>Настроить список</button>' +
+        '<button type="button" class="mini-btn accent" data-sym-add-toggle>+ Своё проявление</button>' +
+        '</div>' +
+        '<div class="sym-editor" data-sym-editor hidden>' + symptomEditorHtml() + '</div>' +
+        '<div class="sym-add" data-sym-add hidden>' +
+        '<div class="row-line"><input class="inp" data-sym-new placeholder="Например: рассеянность">' +
+        '<button type="button" class="btn primary" data-sym-add-save>Добавить</button></div></div>' +
+        '<div class="sym-followups" data-sym-followups>' + symptomFollowupsHtml(e.symptoms, e.symptomDetails) + '</div>',
+        false) +
+
       section('sleep', 'Сон', sleepPreview,
         sliderHtml('sleep.hours', e.sleep.hours) +
         '<div class="row-line">' +
@@ -178,8 +281,9 @@
         false) +
 
       section('good', 'Хорошие моменты', goodPreview,
-        '<p class="hint">Даже мелочи: прогулка, вкусная еда, разговор, что-то получилось.</p>' +
-        '<div data-list="good">' + (e.good.length ? e.good.map(g => textRowHtml('good', g, 'Что хорошего было?')).join('') : '') + '</div>' +
+        '<p class="hint">Даже мелочи: прогулка, вкусная еда, разговор, что-то получилось. Нажми ★ у особенно важного — оно попадёт в отчёт первым.</p>' +
+        '<div data-list="good">' + (e.good.length
+          ? e.good.map(g => goodRowHtml(g, (e.goodStarred || []).includes(g))).join('') : '') + '</div>' +
         '<button type="button" class="add-btn" data-add="good">+ Добавить</button>',
         false) +
 
@@ -236,6 +340,19 @@
       else setPath(e, group, vals);
     });
 
+    // проявления: пояснения «почему / как» только для выбранных пунктов
+    e.symptoms = e.symptoms.filter(Boolean);
+    const details = {};
+    container.querySelectorAll('[data-sym-follow]').forEach(box => {
+      const label = box.getAttribute('data-sym-follow');
+      if (!label || !e.symptoms.includes(label)) return;
+      const why = box.querySelector('[data-sym-why]');
+      const how = box.querySelector('[data-sym-how]');
+      const d = { why: why ? why.value : '', how: how ? how.value : '' };
+      if (d.why.trim() || d.how.trim()) details[label] = d;
+    });
+    e.symptomDetails = details;
+
     // лекарства
     e.meds = Array.from(container.querySelectorAll('[data-row="med"]')).map(row => {
       const name = row.querySelector('[data-mfield="name"]').value;
@@ -250,11 +367,21 @@
     }).filter(m => m.name.trim() || m.dose.trim() || m.time.trim() || m.effect);
 
     // текстовые списки
-    e.good = Array.from(container.querySelectorAll('[data-lfield="good"]')).map(i => i.value).filter(v => v.trim());
+    e.good = [];
+    e.goodStarred = [];
+    container.querySelectorAll('[data-row="good"]').forEach(row => {
+      const inp = row.querySelector('[data-lfield="good"]');
+      const text = inp ? inp.value.trim() : '';
+      if (!text) return;
+      e.good.push(text);
+      const star = row.querySelector('[data-star-good]');
+      if (star && star.classList.contains('is-on') && !e.goodStarred.includes(text)) e.goodStarred.push(text);
+    });
     e.questions = Array.from(container.querySelectorAll('[data-lfield="questions"]')).map(i => i.value).filter(v => v.trim());
 
-    // сохраняем id/дату создания
+    // сохраняем id/дату создания; триада ведётся на отдельной вкладке
     if (cur.updatedAt) e.updatedAt = cur.updatedAt;
+    if (cur.triad) e.triad = cur.triad;
     return e;
   }
 
@@ -272,7 +399,10 @@
     set('sleep', e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' +
       (e.sleep.awakenings != null ? ' · ' + e.sleep.awakenings + ' проб.' : '') : '');
     set('meds', e.meds.map(m => m.name).filter(Boolean).join(', '));
-    set('good', e.good.length ? trim(e.good[0], 30) : '');
+    set('good', e.good.length
+      ? (e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim((e.goodStarred[0] || e.good[0]), 26)
+      : '');
+    set('symptoms', e.symptoms.slice(0, 2).join(', '));
     set('questions', e.questions.length ? e.questions.length + ' ' + U.plural(e.questions.length, 'вопрос', 'вопроса', 'вопросов') : '');
     set('extra', [
       e.energy != null ? 'энергия ' + e.energy : '',
@@ -292,26 +422,29 @@
     if (hasAny) S().setEntry(e);
     else S().deleteEntry(date);
     const st = container.querySelector('[data-savestate]');
-    if (st) st.textContent = 'Сохранено ✓';
+    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
   }
 
   /* ---------- события ---------- */
 
   function bind(container, date, signal) {
+    const markRange = el => {
+      el.classList.remove('is-empty');
+      const min = parseFloat(el.min), max = parseFloat(el.max), v = parseFloat(el.value);
+      const pct = U.clamp((v - min) / (max - min), 0, 1) * 100;
+      el.style.setProperty('--pct', pct.toFixed(1) + '%');
+      const wrap = el.closest('[data-slider]');
+      const valEl = wrap && wrap.querySelector('[data-val]');
+      if (valEl) {
+        valEl.textContent = U.num(v, parseFloat(el.step) < 1 ? 1 : 0);
+        valEl.classList.remove('is-empty');
+      }
+    };
+
     const onInput = ev => {
       const el = ev.target;
-      if (el.matches('input[type="range"]')) {
-        el.classList.remove('is-empty');
-        const min = parseFloat(el.min), max = parseFloat(el.max), v = parseFloat(el.value);
-        const pct = U.clamp((v - min) / (max - min), 0, 1) * 100;
-        el.style.setProperty('--pct', pct.toFixed(1) + '%');
-        const wrap = el.closest('[data-slider]');
-        const valEl = wrap && wrap.querySelector('[data-val]');
-        if (valEl) {
-          valEl.textContent = U.num(v, parseFloat(el.step) < 1 ? 1 : 0);
-          valEl.classList.remove('is-empty');
-        }
-      }
+      if (el.matches('[data-sym-new]')) return;
+      if (el.matches('input[type="range"]')) markRange(el);
       updatePreviews(container, date);
       scheduleSave(container, date);
     };
@@ -319,13 +452,115 @@
     const opts = { signal };
     container.addEventListener('input', onInput, opts);
     container.addEventListener('change', onInput, opts);
+    container.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' && ev.target.matches('[data-sym-new]')) {
+        ev.preventDefault();
+        const btn = container.querySelector('[data-sym-add-save]');
+        if (btn) btn.click();
+      }
+    }, opts);
 
     container.addEventListener('click', ev => {
+      // тап по ползунку без сдвига (значение осталось на середине) тоже фиксируем
+      const emptyRange = ev.target.closest('input[type="range"].is-empty');
+      if (emptyRange) {
+        markRange(emptyRange);
+        updatePreviews(container, date);
+        scheduleSave(container, date);
+        return;
+      }
+
       const more = ev.target.closest('[data-chips-more]');
       if (more) {
         const group = more.closest('[data-chip-group]');
         const expanded = group.classList.toggle('is-expanded');
         more.textContent = expanded ? 'свернуть' : more.getAttribute('data-more-label');
+        return;
+      }
+
+      const starGood = ev.target.closest('[data-star-good]');
+      if (starGood) {
+        const on = !starGood.classList.contains('is-on');
+        starGood.classList.toggle('is-on', on);
+        starGood.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const row = starGood.closest('[data-row="good"]');
+        if (row) row.classList.toggle('is-starred', on);
+        updatePreviews(container, date);
+        scheduleSave(container, date);
+        return;
+      }
+
+      const symEditToggle = ev.target.closest('[data-sym-edit-toggle]');
+      if (symEditToggle) {
+        const ed = container.querySelector('[data-sym-editor]');
+        if (ed) ed.hidden = !ed.hidden;
+        return;
+      }
+
+      const symAddToggle = ev.target.closest('[data-sym-add-toggle]');
+      if (symAddToggle) {
+        const box = container.querySelector('[data-sym-add]');
+        if (box) {
+          box.hidden = !box.hidden;
+          if (!box.hidden) {
+            const inp = box.querySelector('[data-sym-new]');
+            if (inp) inp.focus();
+          }
+        }
+        return;
+      }
+
+      const symRemove = ev.target.closest('[data-sym-remove]');
+      if (symRemove) {
+        const label = symRemove.getAttribute('data-sym-remove') || '';
+        const learn = S().learning();
+        const selected = Array.from(container.querySelectorAll('[data-symptom-chips] .chip.is-on')).map(c => c.getAttribute('data-val'));
+        const details = symptomDetailsFromDom(container);
+        const isDefault = (D.data.defaultSymptoms || []).some(x => x.toLowerCase() === label.toLowerCase());
+        if (isDefault) {
+          if (!learn.hiddenSymptoms.some(x => x.toLowerCase() === label.toLowerCase())) learn.hiddenSymptoms.push(label);
+        }
+        learn.customSymptoms = learn.customSymptoms.filter(x => x.toLowerCase() !== label.toLowerCase());
+        S().save();
+        refreshSymptomUi(container, date, selected.filter(x => x.toLowerCase() !== label.toLowerCase()), details);
+        D.toast('Пункт убран из списка');
+        return;
+      }
+
+      const symReset = ev.target.closest('[data-sym-reset]');
+      if (symReset) {
+        const learn = S().learning();
+        learn.hiddenSymptoms = [];
+        S().save();
+        const selected = Array.from(container.querySelectorAll('[data-symptom-chips] .chip.is-on')).map(c => c.getAttribute('data-val'));
+        const details = symptomDetailsFromDom(container);
+        refreshSymptomUi(container, date, selected, details);
+        D.toast('Стандартные пункты возвращены');
+        return;
+      }
+
+      const symAddSave = ev.target.closest('[data-sym-add-save]');
+      if (symAddSave) {
+        const box = container.querySelector('[data-sym-add]');
+        const inp = box && box.querySelector('[data-sym-new]');
+        const label = inp ? inp.value.trim() : '';
+        if (!label) { if (inp) inp.focus(); return; }
+        const lower = label.toLowerCase();
+        if (symptomOptions().some(x => x.toLowerCase() === lower)) {
+          D.toast('Такой пункт уже есть');
+          return;
+        }
+        const learn = S().learning();
+        const selected = Array.from(container.querySelectorAll('[data-symptom-chips] .chip.is-on')).map(c => c.getAttribute('data-val'));
+        const details = symptomDetailsFromDom(container);
+        learn.hiddenSymptoms = learn.hiddenSymptoms.filter(x => x.toLowerCase() !== lower);
+        if (!learn.customSymptoms.some(x => x.toLowerCase() === lower)) learn.customSymptoms.push(label);
+        if (!selected.some(x => x.toLowerCase() === lower)) selected.push(label);
+        S().save();
+        if (inp) inp.value = '';
+        if (box) box.hidden = true;
+        refreshSymptomUi(container, date, selected, details);
+        D.toast('Добавлено: ' + label);
         return;
       }
 
@@ -340,6 +575,12 @@
         } else {
           chip.classList.toggle('is-on');
           chip.setAttribute('aria-pressed', chip.classList.contains('is-on') ? 'true' : 'false');
+        }
+        if (group && group.getAttribute('data-chip-group') === 'symptoms') {
+          const labels = Array.from(group.querySelectorAll('.chip.is-on')).map(c => c.getAttribute('data-val'));
+          const details = symptomDetailsFromDom(container);
+          const followEl = container.querySelector('[data-sym-followups]');
+          if (followEl) followEl.innerHTML = symptomFollowupsHtml(labels, details);
         }
         updatePreviews(container, date);
         scheduleSave(container, date);
@@ -363,6 +604,12 @@
           host.insertAdjacentHTML('beforeend', medRowHtml());
           const last = host.lastElementChild;
           const inp = last.querySelector('[data-mfield="name"]');
+          if (inp) inp.focus();
+        } else if (list === 'good') {
+          const host = container.querySelector('[data-list="good"]');
+          host.insertAdjacentHTML('beforeend', goodRowHtml('', false));
+          const last = host.lastElementChild;
+          const inp = last.querySelector('[data-lfield]');
           if (inp) inp.focus();
         } else {
           const host = container.querySelector('[data-list="' + list + '"]');

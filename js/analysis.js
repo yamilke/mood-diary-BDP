@@ -36,7 +36,9 @@
       customAliases: (l && Array.isArray(l.customAliases) && l.customAliases) || [],
       mutedTerms: (l && Array.isArray(l.mutedTerms) && l.mutedTerms) || [],
       hiddenQuestions: (l && Array.isArray(l.hiddenQuestions) && l.hiddenQuestions) || [],
-      dismissedWords: (l && Array.isArray(l.dismissedWords) && l.dismissedWords) || []
+      dismissedWords: (l && Array.isArray(l.dismissedWords) && l.dismissedWords) || [],
+      customSymptoms: (l && Array.isArray(l.customSymptoms) && l.customSymptoms) || [],
+      hiddenSymptoms: (l && Array.isArray(l.hiddenSymptoms) && l.hiddenSymptoms) || []
     };
   }
 
@@ -130,18 +132,47 @@
 
   /** Текст записи для поиска упоминаний. Текст снов сюда НЕ входит — сон это не симптом. */
   function entryText(e) {
+    const symDetails = e.symptomDetails && typeof e.symptomDetails === 'object' && !Array.isArray(e.symptomDetails)
+      ? Object.keys(e.symptomDetails).map(k => {
+          const d = e.symptomDetails[k] || {};
+          return [k, d.why, d.how].filter(Boolean).join(' ');
+        }).join('\n')
+      : '';
     return [e.moodWhy, e.anxietyWhy, e.panicNote, e.diary,
+      (e.symptoms || []).join(' '), symDetails,
       (e.meds || []).map(m => m.effect).join(' ')]
       .filter(Boolean).join('\n');
   }
 
   function hasContent(e) {
     if (!e) return false;
-    if (isNum(e.mood) || isNum(e.anxiety) || (e.sleep && isNum(e.sleep.hours))) return true;
+    if (isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability)) return true;
+    if ((e.moodTags || []).some(Boolean) || (e.anxietyTags || []).some(Boolean) || (e.anxietyBody || []).some(Boolean)) return true;
+    if ((e.symptoms || []).some(Boolean)) return true;
+    const sd = e.symptomDetails;
+    if (sd && typeof sd === 'object' && !Array.isArray(sd)) {
+      for (const k of Object.keys(sd)) {
+        const d = sd[k] || {};
+        if ((d.why || '').trim() || (d.how || '').trim()) return true;
+      }
+    }
+    if ((e.appetite || '').trim() || e.panic) return true;
+    if ((e.panicNote || '').trim()) return true;
+    const sl = e.sleep || {};
+    if (isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings)) return true;
+    if ((sl.bed || '').trim() || (sl.wake || '').trim()) return true;
+    if ((sl.remember || '').trim() || (sl.dream || '').trim()) return true;
     if (e.diary && e.diary.trim()) return true;
     if ((e.meds || []).length) return true;
-    if ((e.good || []).some(x => x && x.trim())) return true;
+    if ((e.good || []).some(x => x && (typeof x === 'string' ? x.trim() : x.text && x.text.trim()))) return true;
     if ((e.questions || []).some(x => x && x.trim())) return true;
+    const tr = e.triad;
+    if (tr && typeof tr === 'object') {
+      for (const mode of ['cbt', 'act']) {
+        const cells = tr[mode];
+        if (cells && typeof cells === 'object' && Object.keys(cells).some(k => String(cells[k] || '').trim())) return true;
+      }
+    }
     return false;
   }
 
@@ -355,10 +386,55 @@
     }
 
     const goodMoments = [];
+    const goodDaysSet = new Set();
     for (const e of entries) {
+      const starred = new Set((e.goodStarred || []).map(s => String(s || '').trim()).filter(Boolean));
       for (const g of e.good || []) {
-        const t = (g || '').trim();
-        if (t) goodMoments.push({ text: t, date: e.date });
+        const raw = typeof g === 'string' ? g : (g && g.text);
+        const t = (raw || '').trim();
+        if (!t) continue;
+        goodMoments.push({ text: t, date: e.date, starred: starred.has(t) });
+        goodDaysSet.add(e.date);
+      }
+    }
+
+    const symptoms = [];
+    {
+      const smap = new Map();
+      for (const e of entries) {
+        const seenInEntry = new Set();
+        for (const rawLabel of e.symptoms || []) {
+          const label = String(rawLabel || '').trim();
+          if (!label) continue;
+          const key = label.toLowerCase();
+          if (!smap.has(key)) smap.set(key, { label, days: 0, dates: [], why: [], how: [] });
+          const rec = smap.get(key);
+          if (!seenInEntry.has(key)) { rec.days++; rec.dates.push(e.date); seenInEntry.add(key); }
+          const d = e.symptomDetails && e.symptomDetails[label];
+          if (d) {
+            const why = String(d.why || '').trim();
+            const how = String(d.how || '').trim();
+            if (why && !rec.why.includes(why)) rec.why.push(why);
+            if (how && !rec.how.includes(how)) rec.how.push(how);
+          }
+        }
+      }
+      for (const rec of smap.values()) symptoms.push(rec);
+      symptoms.sort((x, y) => y.days - x.days || x.label.localeCompare(y.label));
+    }
+
+    const triads = [];
+    for (const e of entries) {
+      const t = e.triad;
+      if (!t || typeof t !== 'object') continue;
+      const cbt = t.cbt && typeof t.cbt === 'object'
+        ? { thought: String(t.cbt.thought || '').trim(), emotion: String(t.cbt.emotion || '').trim(), behavior: String(t.cbt.behavior || '').trim() }
+        : { thought: '', emotion: '', behavior: '' };
+      const act = t.act && typeof t.act === 'object'
+        ? { openness: String(t.act.openness || '').trim(), awareness: String(t.act.awareness || '').trim(), action: String(t.act.action || '').trim() }
+        : { openness: '', awareness: '', action: '' };
+      if (cbt.thought || cbt.emotion || cbt.behavior || act.openness || act.awareness || act.action) {
+        triads.push({ date: e.date, cbt, act });
       }
     }
 
@@ -406,6 +482,9 @@
       meds,
       sideEffects,
       goodMoments,
+      goodDays: goodDaysSet.size,
+      symptoms,
+      triads,
       userQuestions,
       diaryQuestions: extractDiaryQuestions(entries),
       diaryDays,
@@ -556,6 +635,16 @@
         out.push('В дни с паническими эпизодами сон был короче обычного (' + U.num(panicSleep) + ' ч против ' + U.num(a.sleep.avg) + ' ч).');
       } else {
         out.push('Панические эпизоды отмечены в ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') + '.');
+      }
+    }
+
+    if (a.goodDays >= 1) {
+      const goodDates = new Set(a.goodMoments.map(g => g.date));
+      const withGood = U.avg(a.filled.filter(e => goodDates.has(e.date)).map(e => e.mood).filter(isNum));
+      const withoutGood = U.avg(a.filled.filter(e => !goodDates.has(e.date)).map(e => e.mood).filter(isNum));
+      if (withGood != null && withoutGood != null && Math.abs(withGood - withoutGood) >= 0.8) {
+        out.push('В дни с хорошими моментами настроение в среднем ' + U.num(withGood) + '/10, а в дни без них — ' +
+          U.num(withoutGood) + '/10. Это может быть связано с тем, что в плохие дни труднее замечать хорошее, и наоборот.');
       }
     }
 
@@ -722,11 +811,14 @@
       }
     }
     const tagStems = new Set();
-    ['moodTags', 'anxietyTags', 'anxietyBody', 'appetites'].forEach(key => {
+    ['moodTags', 'anxietyTags', 'anxietyBody', 'appetites', 'defaultSymptoms'].forEach(key => {
       ((D.data && D.data[key]) || []).forEach(x => tokenize(x).forEach(t => {
         if (t.length >= 4) tagStems.add(stem(t));
       }));
     });
+    (l.customSymptoms || []).forEach(x => tokenize(x).forEach(t => {
+      if (t.length >= 4) tagStems.add(stem(t));
+    }));
 
     const map = new Map(); // stem -> { forms: Map, dates: Set }
     for (const e of entries) {

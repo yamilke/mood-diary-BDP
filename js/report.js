@@ -4,13 +4,11 @@
   const D = (window.D = window.D || {});
   const U = D.util;
 
-  let periodDays = null;
   function currentPeriod() {
-    if (!periodDays) periodDays = D.store.settings().reportDays || 14;
-    return periodDays;
+    const n = Number(D.store.settings().reportDays);
+    return [7, 14, 30, 90].includes(n) ? n : 14;
   }
   function setPeriod(n) {
-    periodDays = n;
     D.store.settings().reportDays = n;
     D.store.save();
   }
@@ -66,6 +64,50 @@
     return '<div class="chips period-chips">' + [7, 14, 30, 90].map(n =>
       '<button type="button" class="chip' + (n === cur ? ' is-on' : '') + '" data-period="' + n + '">' + n + ' дн.</button>'
     ).join('') + '</div>';
+  }
+
+  function sortedGoodMoments(list) {
+    return list.slice().sort((x, y) =>
+      (Number(!!y.starred) - Number(!!x.starred)) || String(y.date).localeCompare(String(x.date)));
+  }
+
+  function goodMomentsHtml(list, limit) {
+    return '<ul class="good-list">' + list.slice(0, limit || 30).map(g =>
+      '<li' + (g.starred ? ' class="is-starred"' : '') + '>' +
+      (g.starred ? '<span class="good-star-mark" aria-label="Выделено">★</span>' : '') +
+      '<span class="good-date">' + U.fmtDateShort(g.date) + '</span> ' + U.esc(g.text) + '</li>'
+    ).join('') + '</ul>';
+  }
+
+  function symptomsHtml(list) {
+    return '<div class="sym-report-list">' + list.map(s => {
+      const parts = [];
+      if (s.why && s.why.length) parts.push('<div class="sym-report-line"><b>Почему:</b> ' + U.esc(s.why.join('; ')) + '</div>');
+      if (s.how && s.how.length) parts.push('<div class="sym-report-line"><b>Как проявляется:</b> ' + U.esc(s.how.join('; ')) + '</div>');
+      return '<div class="sym-report-item"><div class="sym-report-head"><span>' + U.esc(s.label) + '</span>' +
+        '<span class="learn-meta">' + s.days + ' ' + U.plural(s.days, 'день', 'дня', 'дней') + '</span></div>' +
+        (parts.length ? parts.join('') : '') + '</div>';
+    }).join('') + '</div>';
+  }
+
+  const TRIAD_LABELS = {
+    cbt: [['thought', 'Мысли'], ['emotion', 'Эмоции'], ['behavior', 'Поведение']],
+    act: [['openness', 'Открытость'], ['awareness', 'Осознанность'], ['action', 'Вовлечённость']]
+  };
+
+  function triadsHtml(list) {
+    return list.map(t => {
+      const rows = [];
+      for (const mode of ['cbt', 'act']) {
+        for (const [key, label] of TRIAD_LABELS[mode]) {
+          const val = t[mode] && t[mode][key];
+          if (val) rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' +
+            (mode === 'cbt' ? 'КПТ' : 'АСТ') + ' · ' + label + ':</span> ' + U.esc(val) + '</div>');
+        }
+      }
+      if (!rows.length) return '';
+      return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(t.date) + '</div>' + rows.join('') + '</div>';
+    }).filter(Boolean).join('');
   }
 
   /* ---------- анализ ---------- */
@@ -148,6 +190,21 @@
         '<p class="hint">Считается, сколько дней в записях встречается слово или его синоним. Это не значит, что это побочка — но стоит обсудить с врачом. Нажми на слово с «×», если оно не про тебя — алгоритм перестанет его учитывать (вернуть можно в настройках).</p></div></details>';
     }
 
+    if (a.symptoms && a.symptoms.length) {
+      html += '<details class="card"><summary><span class="card-title">Проявления: почему и как</span>' +
+        '<span class="card-preview">' + a.symptoms.length + '</span></summary>' +
+        '<div class="card-body">' + symptomsHtml(a.symptoms) +
+        '<p class="hint">Это то, что ты сам(а) отметил(а) в записях дня, вместе с пояснениями.</p></div></details>';
+    }
+
+    if (a.goodMoments.length) {
+      const starred = a.goodMoments.filter(g => g.starred).length;
+      html += '<details class="card"><summary><span class="card-title">Хорошие моменты</span>' +
+        '<span class="card-preview">' + a.goodMoments.length + (starred ? ' · ★ ' + starred : '') + '</span></summary>' +
+        '<div class="card-body">' + goodMomentsHtml(sortedGoodMoments(a.goodMoments), 12) +
+        '<p class="hint">★ — моменты, которые ты выделил(а) как особенно важные.</p></div></details>';
+    }
+
     container.innerHTML = html;
     D._lastAnalysis = a;
     bind(container, signal);
@@ -193,6 +250,11 @@
       '<div class="rep-title">Дневник состояния</div>' +
       '<div class="rep-sub">' + U.esc(s.name ? s.name + ' · ' : '') + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</div>' +
       '</div>';
+
+    if (a.warnings && a.warnings.length) {
+      html += '<div class="card alert-card"><div class="card-head"><span class="card-title">Важно</span></div>' +
+        '<div class="card-body">' + a.warnings.map(w => '<p>' + U.esc(w) + '</p>').join('') + '</div></div>';
+    }
 
     html += '<div class="stat-grid">' +
       stat('Настроение', a.mood.avg, '/10', moodTone(a.mood.avg)) +
@@ -241,15 +303,24 @@
         a.sideEffects.slice(0, 10).map(s2 => U.esc(s2.term) + ' (' + s2.count + ')').join(', ') + '.</p></div>';
     }
 
+    if (a.symptoms && a.symptoms.length) {
+      html += '<div class="rep-block"><h2>Проявления (почему и как)</h2>' + symptomsHtml(a.symptoms) + '</div>';
+    }
+
     if (a.links.length) {
       html += '<div class="rep-block"><h2>Возможные связи</h2><ul class="insight-list">' +
         a.links.map(l => '<li>' + U.esc(l) + '</li>').join('') + '</ul></div>';
     }
 
     if (a.goodMoments.length) {
-      html += '<div class="rep-block"><h2>Хорошие моменты</h2><ul class="good-list">' +
-        a.goodMoments.slice(0, 30).map(g => '<li><span class="good-date">' + U.fmtDateShort(g.date) + '</span> ' + U.esc(g.text) + '</li>').join('') +
-        '</ul></div>';
+      const starred = a.goodMoments.filter(g => g.starred).length;
+      html += '<div class="rep-block"><h2>Хорошие моменты</h2>' +
+        (starred ? '<p class="rep-note">★ — особенно важные моменты (' + starred + ').</p>' : '') +
+        goodMomentsHtml(sortedGoodMoments(a.goodMoments), 30) + '</div>';
+    }
+
+    if (a.triads && a.triads.length) {
+      html += '<div class="rep-block"><h2>Триада (КПТ / АСТ)</h2>' + triadsHtml(a.triads) + '</div>';
     }
 
     if (a.questions.length) {
@@ -274,6 +345,11 @@
     L.push('ДНЕВНИК СОСТОЯНИЯ' + (s.name ? ' — ' + s.name : ''));
     L.push(U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + ' (заполнено ' + a.n + ' из ' + a.days + ' дней)');
     L.push('');
+    if (a.warnings && a.warnings.length) {
+      L.push('ВАЖНО:');
+      for (const w of a.warnings) L.push('— ' + w);
+      L.push('');
+    }
     L.push('Настроение: ' + (a.mood.avg != null ? U.num(a.mood.avg) + '/10 (мин ' + U.num(a.mood.min, 0) + ', макс ' + U.num(a.mood.max, 0) + ')' : '—'));
     L.push('Тревога: ' + (a.anxiety.avg != null ? U.num(a.anxiety.avg) + '/10 (макс ' + U.num(a.anxiety.max, 0) + ')' : '—') + ', панических эпизодов: ' + a.panicDays);
     L.push('Сон: ' + (a.sleep.avg != null ? 'в среднем ' + U.num(a.sleep.avg) + ' ч' : '—') +
@@ -289,6 +365,15 @@
       L.push('ЧТО ОТМЕЧАЛОСЬ: ' + a.sideEffects.slice(0, 10).map(x => x.term + ' (' + x.count + ')').join(', '));
       L.push('');
     }
+    if (a.symptoms && a.symptoms.length) {
+      L.push('ПРОЯВЛЕНИЯ (ПОЧЕМУ И КАК):');
+      for (const sym of a.symptoms) {
+        L.push('— ' + sym.label + ' (' + sym.days + ' дн.)' +
+          (sym.why.length ? '; почему: ' + sym.why.join('; ') : '') +
+          (sym.how.length ? '; как проявляется: ' + sym.how.join('; ') : ''));
+      }
+      L.push('');
+    }
     if (a.links.length) {
       L.push('ВОЗМОЖНЫЕ СВЯЗИ:');
       for (const l of a.links) L.push('— ' + l);
@@ -296,7 +381,22 @@
     }
     if (a.goodMoments.length) {
       L.push('ХОРОШИЕ МОМЕНТЫ:');
-      for (const g of a.goodMoments.slice(0, 20)) L.push('— ' + U.fmtDateShort(g.date) + ': ' + g.text);
+      for (const g of sortedGoodMoments(a.goodMoments).slice(0, 20)) {
+        L.push('— ' + (g.starred ? '★ ' : '') + U.fmtDateShort(g.date) + ': ' + g.text);
+      }
+      L.push('');
+    }
+    if (a.triads && a.triads.length) {
+      L.push('ТРИАДА (КПТ / АСТ):');
+      for (const t of a.triads) {
+        L.push('— ' + U.fmtDate(t.date));
+        for (const mode of ['cbt', 'act']) {
+          for (const [key, label] of TRIAD_LABELS[mode]) {
+            const val = t[mode] && t[mode][key];
+            if (val) L.push('  ' + (mode === 'cbt' ? 'КПТ' : 'АСТ') + ' · ' + label + ': ' + val);
+          }
+        }
+      }
       L.push('');
     }
     if (a.questions.length) {
@@ -309,6 +409,27 @@
   }
 
   /* ---------- события ---------- */
+
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* пробуем запасной способ */ }
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (err) {
+      return false;
+    }
+  }
 
   function addQuestion(text, btn) {
     const today = U.todayISO();
@@ -386,14 +507,14 @@
         if (!a) return;
         const text = textReport(a);
         if (ev.target.closest('#btnShare') && navigator.share) {
-          try { await navigator.share({ title: 'Дневник состояния', text }); return; } catch (err) { /* отменили */ }
+          try { await navigator.share({ title: 'Дневник состояния', text }); return; }
+          catch (err) {
+            // если пользователь просто закрыл окно «Поделиться» — ничего не копируем
+            if (err && err.name === 'AbortError') return;
+          }
         }
-        try {
-          await navigator.clipboard.writeText(text);
-          D.toast('Текст скопирован');
-        } catch (err) {
-          D.toast('Не получилось скопировать');
-        }
+        const ok = await copyText(text);
+        D.toast(ok ? 'Текст скопирован' : 'Не получилось скопировать');
       }
     }, { signal });
   }
