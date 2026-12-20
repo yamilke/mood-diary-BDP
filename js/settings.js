@@ -40,37 +40,16 @@
       '<button type="button" class="mini-btn" data-unhide="' + i + '">вернуть</button></div>').join('');
   }
 
-  function customSymptomsHtml(learn) {
-    const custom = learn.customSymptoms || [];
-    const hidden = learn.hiddenSymptoms || [];
-    if (!custom.length && !hidden.length) {
-      return '<p class="hint" data-symlearn-empty>Своих пунктов проявлений нет. Их можно добавлять и убирать прямо в записи дня — в разделе «Жалобы → Проявления: что беспокоит и как».</p>';
-    }
-    let html = '';
-    if (custom.length) {
-      html += custom.map((t, i) =>
-        '<div class="learn-row"><span class="learn-text">' + U.esc(t) + ' <span class="learn-meta">свой пункт</span></span>' +
-        '<button type="button" class="mini-btn" data-del-custom-sym="' + i + '">удалить</button></div>').join('');
-    }
-    if (hidden.length) {
-      html += hidden.map((t, i) =>
-        '<div class="learn-row"><span class="learn-text">' + U.esc(t) + ' <span class="learn-meta">скрыт</span></span>' +
-        '<button type="button" class="mini-btn" data-unhide-sym="' + i + '">вернуть</button></div>').join('');
-    }
-    return html;
-  }
-
   const TAG_GROUP_LABELS = {
     moodTags: 'Настроение и что повлияло',
-    anxietyTags: 'Тревога: причины',
-    anxietyBody: 'Тревога: проявления в теле'
+    complaints: 'Жалобы'
   };
 
   function customTagsHtml(learn) {
     const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
     const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
     const rows = [];
-    for (const group of ['moodTags', 'anxietyTags', 'anxietyBody']) {
+    for (const group of ['moodTags', 'complaints']) {
       const list = Array.isArray(ct[group]) ? ct[group] : [];
       list.forEach((tag, i) => {
         rows.push('<div class="learn-row"><span class="learn-text">' + U.esc(tag) +
@@ -142,10 +121,10 @@
     const learn = D.store.learning();
     const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
     const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
-    const customTagCount = ['moodTags', 'anxietyTags', 'anxietyBody']
+    const customTagCount = ['moodTags', 'complaints']
       .reduce((n, g) => n + (Array.isArray(ct[g]) ? ct[g].length : 0) + (Array.isArray(ht[g]) ? ht[g].length : 0), 0);
     const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length +
-      learn.hiddenQuestions.length + learn.customSymptoms.length + learn.hiddenSymptoms.length + customTagCount;
+      learn.hiddenQuestions.length + customTagCount;
     html += '<details class="card"><summary><span class="card-title">Настройка алгоритма</span>' +
       '<span class="card-preview">' + (learnCount ? 'изменено: ' + learnCount : 'авто') + '</span></summary>' +
       '<div class="card-body">' +
@@ -161,8 +140,6 @@
       '<div class="learn-row" id="dismissedRow">' + dismissedRowHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Отключённые симптомы</div>' +
       '<div id="mutedList">' + mutedListHtml(learn) + '</div></div>' +
-      '<div class="learn-section"><div class="q-sub">Проявления: свои пункты</div>' +
-      '<div id="symLearnList">' + customSymptomsHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Свои варианты в чипах</div>' +
       '<div id="tagLearnList">' + customTagsHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Скрытые вопросы</div>' +
@@ -322,26 +299,6 @@
           container.querySelector('#tagLearnList').innerHTML = customTagsHtml(learn);
           D.toast('Стандартный заголовок возвращён');
         }
-        return;
-      }
-
-      const delCustomSym = ev.target.closest('[data-del-custom-sym]');
-      if (delCustomSym) {
-        const i = parseInt(delCustomSym.getAttribute('data-del-custom-sym'), 10);
-        learn.customSymptoms.splice(i, 1);
-        D.store.save();
-        container.querySelector('#symLearnList').innerHTML = customSymptomsHtml(learn);
-        D.toast('Пункт убран');
-        return;
-      }
-
-      const unhideSym = ev.target.closest('[data-unhide-sym]');
-      if (unhideSym) {
-        const i = parseInt(unhideSym.getAttribute('data-unhide-sym'), 10);
-        learn.hiddenSymptoms.splice(i, 1);
-        D.store.save();
-        container.querySelector('#symLearnList').innerHTML = customSymptomsHtml(learn);
-        D.toast('Стандартный пункт возвращён');
         return;
       }
 

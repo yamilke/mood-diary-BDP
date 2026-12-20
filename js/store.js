@@ -20,12 +20,18 @@
 
   const appetites = ['нет аппетита', 'меньше обычного', 'как обычно', 'больше обычного', 'переедание'];
   const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
-  const medEffects = ['помогло', 'без изменений', 'побочка', 'не принял'];
+  const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
 
   // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
   const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
     'тревожные мысли', 'паника', 'апатия', 'подавленность', 'раздражительность',
     'эмоциональные качели', 'чувство пустоты', 'навязчивые мысли'];
+
+  // Единый список тем для блока «Жалобы» (объединяет причины, телесные проявления и симптомы)
+  const complaintTags = [];
+  [anxietyTags, anxietyBody, defaultSymptoms].forEach(list => list.forEach(x => {
+    if (!complaintTags.includes(x)) complaintTags.push(x);
+  }));
 
   /* ---------- Словарь побочных эффектов ----------
      Термины — канонические названия. Алиасы — формы и синонимы для поиска.
@@ -313,17 +319,13 @@
       mutedTerms: [],       // отключённые симптомы: ['тошнота', ...]
       hiddenQuestions: [],  // скрытые авто-вопросы: [{ key, text }]
       dismissedWords: [],   // отклонённые подсказки слов из дневника
-      customSymptoms: [],   // свои пункты проявлений: ['рассеянность', ...]
-      hiddenSymptoms: [],   // скрытые стандартные пункты проявлений
       customTags: {         // свои варианты в чипах записи дня
         moodTags: [],       // что повлияло на настроение
-        anxietyTags: [],    // из-за чего тревога
-        anxietyBody: []     // как проявляется в теле
+        complaints: []      // темы в блоке «Жалобы»
       },
       hiddenTags: {         // скрытые стандартные варианты в чипах записи дня
         moodTags: [],
-        anxietyTags: [],
-        anxietyBody: []
+        complaints: []
       }
     };
   }
@@ -358,20 +360,26 @@
           .filter(Boolean) : [];
     l.dismissedWords = Array.isArray(raw.dismissedWords)
       ? raw.dismissedWords.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
-    l.customSymptoms = Array.isArray(raw.customSymptoms)
-      ? raw.customSymptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
-    l.hiddenSymptoms = cleanTags(raw.hiddenSymptoms);
     const ct = raw.customTags && typeof raw.customTags === 'object' && !Array.isArray(raw.customTags) ? raw.customTags : {};
+    // старые группы «Тревога: причины», «Тревога: в теле», «Проявления» теперь живут в «Жалобах»
+    const legacyCustom = [].concat(
+      Array.isArray(raw.customSymptoms) ? raw.customSymptoms : [],
+      Array.isArray(ct.anxietyTags) ? ct.anxietyTags : [],
+      Array.isArray(ct.anxietyBody) ? ct.anxietyBody : []
+    );
     l.customTags = {
       moodTags: cleanTags(ct.moodTags),
-      anxietyTags: cleanTags(ct.anxietyTags),
-      anxietyBody: cleanTags(ct.anxietyBody)
+      complaints: cleanTags([].concat(Array.isArray(ct.complaints) ? ct.complaints : [], legacyCustom))
     };
     const ht = raw.hiddenTags && typeof raw.hiddenTags === 'object' && !Array.isArray(raw.hiddenTags) ? raw.hiddenTags : {};
+    const legacyHidden = [].concat(
+      Array.isArray(raw.hiddenSymptoms) ? raw.hiddenSymptoms : [],
+      Array.isArray(ht.anxietyTags) ? ht.anxietyTags : [],
+      Array.isArray(ht.anxietyBody) ? ht.anxietyBody : []
+    );
     l.hiddenTags = {
       moodTags: cleanTags(ht.moodTags),
-      anxietyTags: cleanTags(ht.anxietyTags),
-      anxietyBody: cleanTags(ht.anxietyBody)
+      complaints: cleanTags([].concat(Array.isArray(ht.complaints) ? ht.complaints : [], legacyHidden))
     };
     return l;
   }
@@ -406,15 +414,21 @@
       anxietyWhy: '',
       anxietyThoughts: '', // мягкий вопрос: какие мысли приходят в голову
       anxietyHelp: '',     // мягкий вопрос: что могло бы немного помочь
-      anxietyTags: [],
-      anxietyBody: [],
-      symptoms: [],        // выбранные проявления (чипы)
-      symptomDetails: {},  // { 'тревога': { why: 'почему', how: 'как проявляется' } }
+      anxietyTags: [],     // устаревшее поле (мигрирует в complaints)
+      anxietyBody: [],     // устаревшее поле (мигрирует в complaints)
+      complaints: [],      // выбранные темы жалоб (единая группа)
+      complaintDetails: {}, // { 'деньги': 'их мало' } — пояснение к теме
+      symptoms: [],        // устаревшее поле (мигрирует в complaints)
+      symptomDetails: {},  // устаревшее поле (мигрирует в complaintDetails)
       energy: null,
       irritability: null,
       appetite: '',
       panic: false,
       panicNote: '',
+      psychotic: false,          // были ли психотические симптомы
+      psychoticNote: '',         // когда и какие именно
+      psychoticDuration: '',     // сколько длилось (один из psychoticDurations)
+      psychoticNight: false,     // было ночью или без сна
       sleep: { hours: null, bed: '', wake: '', awakenings: null, remember: '', dream: '', quality: null },
       meds: [],           // [{id, name, dose, time, effect}]
       good: [],           // ['...']
@@ -432,20 +446,51 @@
     if (!e || typeof e !== 'object') return b;
     const out = Object.assign({}, b, e);
     out.sleep = Object.assign({}, b.sleep, e.sleep || {});
+    // если указаны время засыпания и пробуждения, а часы сна пустые — посчитаем сами
+    if (out.sleep.hours == null) {
+      const dur = U.sleepDuration(out.sleep.bed, out.sleep.wake);
+      if (dur) out.sleep.hours = dur.hours;
+    }
     out.moodTags = Array.isArray(e.moodTags) ? e.moodTags.slice() : [];
-    out.anxietyTags = Array.isArray(e.anxietyTags) ? e.anxietyTags.slice() : [];
-    out.anxietyBody = Array.isArray(e.anxietyBody) ? e.anxietyBody.slice() : [];
-    out.symptoms = Array.isArray(e.symptoms) ? e.symptoms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : [];
-    out.symptomDetails = {};
+    // единый список жалоб: новые complaints + старые группы (причины, тело, проявления)
+    const complaintSeen = new Set();
+    out.complaints = [];
+    const pushComplaint = x => {
+      const t = typeof x === 'string' ? x.trim() : '';
+      const key = t.toLowerCase();
+      if (!t || complaintSeen.has(key)) return;
+      complaintSeen.add(key);
+      out.complaints.push(t);
+    };
+    [e.complaints, e.anxietyTags, e.anxietyBody, e.symptoms].forEach(list => {
+      if (Array.isArray(list)) list.forEach(pushComplaint);
+    });
+    out.anxietyTags = [];
+    out.anxietyBody = [];
+    out.symptoms = [];
+    out.complaintDetails = {};
+    if (e.complaintDetails && typeof e.complaintDetails === 'object' && !Array.isArray(e.complaintDetails)) {
+      for (const key of Object.keys(e.complaintDetails)) {
+        const val = e.complaintDetails[key];
+        const k = key.trim();
+        const text = val == null ? '' : String(val).trim();
+        if (k && text) out.complaintDetails[k] = text;
+      }
+    }
+    // старые пояснения «почему / как» переносим в пояснение к теме жалобы
     if (e.symptomDetails && typeof e.symptomDetails === 'object' && !Array.isArray(e.symptomDetails)) {
       for (const key of Object.keys(e.symptomDetails)) {
         const d = e.symptomDetails[key];
         if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
-        const why = d.why == null ? '' : String(d.why);
-        const how = d.how == null ? '' : String(d.how);
-        if (why.trim() || how.trim()) out.symptomDetails[key] = { why, how };
+        const why = d.why == null ? '' : String(d.why).trim();
+        const how = d.how == null ? '' : String(d.how).trim();
+        const text = [why, how].filter(Boolean).join('; ');
+        const k = key.trim();
+        if (!k || !text) continue;
+        out.complaintDetails[k] = out.complaintDetails[k] ? out.complaintDetails[k] + '; ' + text : text;
       }
     }
+    out.symptomDetails = {};
     out.meds = Array.isArray(e.meds)
       ? e.meds.map(m => Object.assign({ id: U.uid(), name: '', dose: '', time: '', effect: '' }, m && typeof m === 'object' ? m : {}))
       : [];
@@ -469,8 +514,13 @@
     }
     out.triad = normalizeTriad(e.triad);
     out.questions = Array.isArray(e.questions) ? e.questions.slice() : [];
+    out.anxietyWhy = typeof e.anxietyWhy === 'string' ? e.anxietyWhy : (e.anxietyWhy == null ? '' : String(e.anxietyWhy));
     out.anxietyThoughts = typeof e.anxietyThoughts === 'string' ? e.anxietyThoughts : (e.anxietyThoughts == null ? '' : String(e.anxietyThoughts));
     out.anxietyHelp = typeof e.anxietyHelp === 'string' ? e.anxietyHelp : (e.anxietyHelp == null ? '' : String(e.anxietyHelp));
+    out.psychotic = !!e.psychotic;
+    out.psychoticNote = typeof e.psychoticNote === 'string' ? e.psychoticNote : (e.psychoticNote == null ? '' : String(e.psychoticNote));
+    out.psychoticDuration = typeof e.psychoticDuration === 'string' ? e.psychoticDuration.trim() : '';
+    out.psychoticNight = !!e.psychoticNight;
     return out;
   }
 
@@ -609,7 +659,7 @@
 
   D.store = store;
   D.data = {
-    moodTags, anxietyTags, anxietyBody, appetites, dreamMemory, medEffects, defaultSymptoms,
+    moodTags, complaintTags, appetites, dreamMemory, psychoticDurations,
     sideEffectTerms, sideEffectAliases,
     blankEntry, normalizeEntry
   };

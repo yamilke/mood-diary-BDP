@@ -84,25 +84,43 @@
   }
 
   function tagsSummaryHtml(tags) {
-    const groups = [
-      ['Настроение и что повлияло', tags && tags.mood],
-      ['Тревога: причины', tags && tags.anxiety],
-      ['Тревога: как проявляется в теле', tags && tags.body]
-    ].filter(([, list]) => list && list.length);
-    return groups.map(([label, list]) =>
-      '<div class="tag-sum-group"><div class="q-sub">' + label + '</div><div class="term-cloud">' +
+    const list = (tags && tags.mood) || [];
+    if (!list.length) return '';
+    return '<div class="tag-sum-group"><div class="q-sub">Настроение и что повлияло</div><div class="term-cloud">' +
       list.slice(0, 12).map(t => '<span class="term">' + U.esc(t.label) + ' <b>' + t.days + '</b></span>').join('') +
-      '</div></div>').join('');
+      '</div></div>';
   }
 
-  function symptomsHtml(list) {
-    return '<div class="sym-report-list">' + list.map(s => {
-      const parts = [];
-      if (s.why && s.why.length) parts.push('<div class="sym-report-line"><b>Почему:</b> ' + U.esc(s.why.join('; ')) + '</div>');
-      if (s.how && s.how.length) parts.push('<div class="sym-report-line"><b>Как проявляется:</b> ' + U.esc(s.how.join('; ')) + '</div>');
-      return '<div class="sym-report-item"><div class="sym-report-head"><span>' + U.esc(s.label) + '</span>' +
-        '<span class="learn-meta">' + s.days + ' ' + U.plural(s.days, 'день', 'дня', 'дней') + '</span></div>' +
-        (parts.length ? parts.join('') : '') + '</div>';
+  function complaintsHtml(list, freeNotes) {
+    const rows = (list || []).map(c =>
+      '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">' + U.esc(c.label) + '</span>' +
+      '<span class="learn-meta">' + c.days + ' ' + U.plural(c.days, 'день', 'дня', 'дней') + '</span></div>' +
+      (c.notes && c.notes.length
+        ? '<ul class="complaint-notes">' + c.notes.map(n => '<li>' + U.esc(n) + '</li>').join('') + '</ul>'
+        : '') +
+      '</div>').join('');
+    const free = (freeNotes && freeNotes.length)
+      ? '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">Без темы</span></div>' +
+        '<ul class="complaint-notes">' + freeNotes.map(n =>
+          '<li><span class="good-date">' + U.fmtDateShort(n.date) + '</span> ' + U.esc(n.text) + '</li>').join('') + '</ul></div>'
+      : '';
+    return '<div class="complaint-list">' + rows + free + '</div>';
+  }
+
+  function psychoticMeta(p) {
+    const bits = [];
+    if (p && p.duration) bits.push('длилось: ' + p.duration);
+    if (p && p.night) bits.push('ночью / без сна');
+    return bits.join(' · ');
+  }
+
+  function psychoticHtml(list) {
+    return '<div class="complaint-list">' + (list || []).map(p => {
+      const meta = psychoticMeta(p);
+      return '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">' + U.fmtDate(p.date) + '</span>' +
+        (meta ? '<span class="learn-meta">' + U.esc(meta) + '</span>' : '') + '</div>' +
+        (p.note ? '<ul class="complaint-notes"><li>' + U.esc(p.note) + '</li></ul>' : '') +
+        '</div>';
     }).join('') + '</div>';
   }
 
@@ -156,6 +174,13 @@
       stat('Записей', a.n, ' ' + U.plural(a.n, 'день', 'дня', 'дней'), '') +
       '</div>';
 
+    if (a.psychoticDays) {
+      html += '<div class="card"><div class="card-head"><span class="card-title">Психотические симптомы</span>' +
+        '<span class="card-preview">' + a.psychoticDays + ' ' + U.plural(a.psychoticDays, 'день', 'дня', 'дней') + '</span></div>' +
+        '<div class="card-body">' + psychoticHtml(a.psychotic) +
+        '<p class="hint">Отмечено тобой в разделе «Дополнительно» — обязательно расскажи врачу.</p></div></div>';
+    }
+
     html += '<div class="card"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
       '<div class="card-body"><ul class="insight-list">' + a.links.map(l => '<li>' + U.esc(l) + '</li>').join('') + '</ul></div></div>';
 
@@ -189,7 +214,7 @@
     if (a.anxiety.n) mins.push(mini('Тревога', U.num(a.anxiety.avg) + '/10',
       chart(daySeries(a, e => e.anxiety), { min: 0, max: 10, tone: anxTone })));
     if (a.sleep.n) mins.push(mini('Сон', U.num(a.sleep.avg) + ' ч',
-      chart(daySeries(a, e => e.sleep && e.sleep.hours), { min: 0, max: 12, target: 7, targetLabel: '7 ч' })));
+      chart(daySeries(a, e => D.analyze.sleepHoursOf(e)), { min: 0, max: 12, target: 7, targetLabel: '7 ч' })));
     if (mins.length) {
       html += '<div class="card"><div class="card-head"><span class="card-title">Динамика</span>' +
         '<span class="card-preview">за ' + currentPeriod() + ' дн.</span></div>' +
@@ -206,21 +231,19 @@
         '<p class="hint">Считается, сколько дней в записях встречается слово или его синоним. Это не значит, что это побочка — но стоит обсудить с врачом. Нажми на слово с «×», если оно не про тебя — алгоритм перестанет его учитывать (вернуть можно в настройках).</p></div></details>';
     }
 
-    if (a.symptoms && a.symptoms.length) {
-      html += '<details class="card"><summary><span class="card-title">Проявления: почему и как</span>' +
-        '<span class="card-preview">' + a.symptoms.length + '</span></summary>' +
-        '<div class="card-body">' + symptomsHtml(a.symptoms) +
-        '<p class="hint">Это то, что ты сам(а) отметил(а) в записях дня, вместе с пояснениями.</p></div></details>';
+    const complaintsCount = (a.complaints ? a.complaints.length : 0) + (a.complaintNotes ? a.complaintNotes.length : 0);
+    if (complaintsCount) {
+      html += '<details class="card"><summary><span class="card-title">Жалобы: темы и пояснения</span>' +
+        '<span class="card-preview">' + complaintsCount + '</span></summary>' +
+        '<div class="card-body">' + complaintsHtml(a.complaints, a.complaintNotes) +
+        '<p class="hint">Это твои темы и пояснения из записей дня; число — сколько дней встречалась тема.</p></div></details>';
     }
 
-    if (a.tags) {
-      const tagCount = (a.tags.mood.length + a.tags.anxiety.length + a.tags.body.length);
-      if (tagCount) {
-        html += '<details class="card"><summary><span class="card-title">Темы и причины</span>' +
-          '<span class="card-preview">' + tagCount + '</span></summary>' +
-          '<div class="card-body">' + tagsSummaryHtml(a.tags) +
-          '<p class="hint">Это заголовки, которые ты отмечал(а) в записях дня; число — сколько дней. Алгоритм учитывает их сразу.</p></div></details>';
-      }
+    if (a.tags && a.tags.mood && a.tags.mood.length) {
+      html += '<details class="card"><summary><span class="card-title">Настроение: что влияло</span>' +
+        '<span class="card-preview">' + a.tags.mood.length + '</span></summary>' +
+        '<div class="card-body">' + tagsSummaryHtml(a.tags) +
+        '<p class="hint">Это заголовки, которые ты отмечал(а) в записях дня; число — сколько дней. Алгоритм учитывает их сразу.</p></div></details>';
     }
 
     if (a.goodMoments.length) {
@@ -247,6 +270,77 @@
   }
 
   /* ---------- отчёт ---------- */
+
+  function shorten(text, n) {
+    const s = String(text || '').trim().replace(/\s+/g, ' ');
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  /** Короткая сводка на первую страницу отчёта / PDF. */
+  function summaryHtml(a) {
+    const rows = [];
+    const add = (label, value) => {
+      if (!value) return;
+      rows.push('<div class="rep-summary-row"><span class="rep-summary-label">' + U.esc(label) + '</span>' +
+        '<span class="rep-summary-val">' + value + '</span></div>');
+    };
+
+    const state = [];
+    if (a.mood.n) state.push('настроение ' + U.num(a.mood.avg) + '/10 (от ' + U.num(a.mood.min, 0) + ' до ' + U.num(a.mood.max, 0) + ')');
+    if (a.anxiety.n) state.push('тревога ' + U.num(a.anxiety.avg) + '/10 (макс. ' + U.num(a.anxiety.max, 0) + ')');
+    if (a.panicDays) state.push('панические эпизоды: ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней'));
+    add('Состояние', state.join('; '));
+
+    const sleep = [];
+    if (a.sleep.avg != null) sleep.push('в среднем ' + U.num(a.sleep.avg) + ' ч');
+    if (a.sleep.awakenings != null) sleep.push('пробуждений ' + U.num(a.sleep.awakenings));
+    if (a.sleep.quality != null) sleep.push('качество ' + U.num(a.sleep.quality) + '/5');
+    if (a.dreams.nightmares) sleep.push('тревожных снов: ' + a.dreams.nightmares);
+    add('Сон', sleep.join(', '));
+
+    const meds = a.meds.slice(0, 6).map(m =>
+      U.esc(m.name) + (m.doses.length ? ' ' + U.esc(m.doses.join('/')) : '') + ' — ' + m.days + ' дн.');
+    if (a.meds.length > 6) meds.push('и ещё ' + (a.meds.length - 6));
+    add('Лекарства', meds.join('; ') || 'не отмечены');
+
+    const complaints = [];
+    for (const c of (a.complaints || []).slice(0, 4)) {
+      const note = c.notes && c.notes.length ? ' — ' + shorten(c.notes[0], 90) : '';
+      complaints.push(U.esc(c.label) + ' (' + c.days + ' дн.)' + U.esc(note));
+    }
+    if ((a.complaints || []).length > 4) {
+      const rest = a.complaints.length - 4;
+      complaints.push('и ещё ' + rest + ' ' + U.plural(rest, 'тема', 'темы', 'тем'));
+    } else if (!complaints.length && a.complaintNotes && a.complaintNotes.length) {
+      for (const n of a.complaintNotes.slice(0, 2)) complaints.push(U.fmtDateShort(n.date) + ': ' + U.esc(shorten(n.text, 100)));
+    }
+    add('Главные жалобы', complaints.join('; ') || 'не отмечены');
+
+    if (a.psychoticDays) {
+      const items = a.psychotic.slice(0, 4).map(p => {
+        const bits = [];
+        if (p.note) bits.push(shorten(p.note, 90));
+        if (p.duration) bits.push('длилось: ' + p.duration);
+        if (p.night) bits.push('ночью / без сна');
+        return U.fmtDateShort(p.date) + (bits.length ? ': ' + U.esc(bits.join(', ')) : '');
+      });
+      if (a.psychotic.length > 4) items.push('и ещё ' + (a.psychotic.length - 4));
+      add('Психотические симптомы', a.psychoticDays + ' ' +
+        U.plural(a.psychoticDays, 'день', 'дня', 'дней') + ' — ' + items.join('; '));
+    }
+
+    if (a.questions && a.questions.length) {
+      const qs = a.questions.slice(0, 3).map((q, i) => (i + 1) + '. ' + U.esc(q.text));
+      if (a.questions.length > 3) qs.push('и ещё ' + (a.questions.length - 3));
+      add('Вопросы к врачу', qs.join('<br>'));
+    }
+
+    if (!rows.length) return '';
+    return '<div class="rep-summary"><div class="rep-summary-title">Коротко для врача</div>' +
+      '<div class="rep-summary-list">' + rows.join('') + '</div>' +
+      (a.warnings && a.warnings.length ? '<div class="rep-summary-warn">Есть предупреждения «Важно» — см. ниже.</div>' : '') +
+      '</div>';
+  }
 
   function renderReport(container, signal) {
     const a = D.analyze.period(currentPeriod());
@@ -276,6 +370,8 @@
       '<div class="rep-title">Дневник состояния</div>' +
       '<div class="rep-sub">' + U.esc(s.name ? s.name + ' · ' : '') + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</div>' +
       '</div>';
+
+    html += summaryHtml(a);
 
     if (a.warnings && a.warnings.length) {
       html += '<div class="card alert-card"><div class="card-head"><span class="card-title">Важно</span></div>' +
@@ -310,14 +406,11 @@
       html += '<div class="rep-block"><h2>Тревога</h2>' +
         chart(daySeries(a, e => e.anxiety), { min: 0, max: 10, tone: anxTone }) +
         '<p class="rep-note">Среднее ' + U.num(a.anxiety.avg) + '/10, максимум ' + U.num(a.anxiety.max, 0) +
-        '. Дней с паническими эпизодами: ' + a.panicDays + '.</p>' +
-        (a.tags && a.tags.anxiety.length ? '<p class="rep-note">Причины тревоги: ' + U.esc(tagSummaryText(a.tags.anxiety)) + '.</p>' : '') +
-        (a.tags && a.tags.body.length ? '<p class="rep-note">Как проявляется в теле: ' + U.esc(tagSummaryText(a.tags.body)) + '.</p>' : '') +
-        '</div>';
+        '. Дней с паническими эпизодами: ' + a.panicDays + '.</p></div>';
     }
     if (a.sleep.n) {
       html += '<div class="rep-block"><h2>Сон</h2>' +
-        chart(daySeries(a, e => e.sleep && e.sleep.hours), { min: 0, max: 12, target: 7, targetLabel: '7 ч' }) +
+        chart(daySeries(a, e => D.analyze.sleepHoursOf(e)), { min: 0, max: 12, target: 7, targetLabel: '7 ч' }) +
         '<p class="rep-note">' + (sleepBits.length ? sleepBits.join(', ') + '.' : '') + '</p></div>';
     }
 
@@ -329,13 +422,17 @@
         '</tbody></table></div>';
     }
 
+    if ((a.complaints && a.complaints.length) || (a.complaintNotes && a.complaintNotes.length)) {
+      html += '<div class="rep-block"><h2>Жалобы</h2>' + complaintsHtml(a.complaints, a.complaintNotes) + '</div>';
+    }
+
+    if (a.psychoticDays) {
+      html += '<div class="rep-block"><h2>Психотические симптомы</h2>' + psychoticHtml(a.psychotic) + '</div>';
+    }
+
     if (a.sideEffects.length) {
       html += '<div class="rep-block"><h2>Что отмечалось</h2><p class="rep-note">' +
         a.sideEffects.slice(0, 10).map(s2 => U.esc(s2.term) + ' (' + s2.count + ')').join(', ') + '.</p></div>';
-    }
-
-    if (a.symptoms && a.symptoms.length) {
-      html += '<div class="rep-block"><h2>Проявления (почему и как)</h2>' + symptomsHtml(a.symptoms) + '</div>';
     }
 
     if (a.links.length) {
@@ -384,12 +481,32 @@
     L.push('Настроение: ' + (a.mood.avg != null ? U.num(a.mood.avg) + '/10 (мин ' + U.num(a.mood.min, 0) + ', макс ' + U.num(a.mood.max, 0) + ')' : '—'));
     L.push('Тревога: ' + (a.anxiety.avg != null ? U.num(a.anxiety.avg) + '/10 (макс ' + U.num(a.anxiety.max, 0) + ')' : '—') + ', панических эпизодов: ' + a.panicDays);
     if (a.tags && a.tags.mood.length) L.push('Что влияло на настроение: ' + tagSummaryText(a.tags.mood));
-    if (a.tags && a.tags.anxiety.length) L.push('Причины тревоги: ' + tagSummaryText(a.tags.anxiety));
-    if (a.tags && a.tags.body.length) L.push('Тревога в теле: ' + tagSummaryText(a.tags.body));
     L.push('Сон: ' + (a.sleep.avg != null ? 'в среднем ' + U.num(a.sleep.avg) + ' ч' : '—') +
       (a.sleep.awakenings != null ? ', пробуждений ' + U.num(a.sleep.awakenings) : '') +
       (a.sleep.quality != null ? ', качество ' + U.num(a.sleep.quality) + '/5' : ''));
     L.push('');
+    if (a.psychoticDays) {
+      L.push('ПСИХОТИЧЕСКИЕ СИМПТОМЫ: отмечены ' + a.psychoticDays + ' ' +
+        U.plural(a.psychoticDays, 'день', 'дня', 'дней'));
+      for (const p2 of a.psychotic || []) {
+        const meta = psychoticMeta(p2);
+        L.push('— ' + U.fmtDateShort(p2.date) + (p2.note ? ': ' + p2.note : '') +
+          (meta ? ' (' + meta + ')' : ''));
+      }
+      L.push('');
+    }
+    if (a.complaints && a.complaints.length) {
+      L.push('ЖАЛОБЫ (ТЕМЫ И ПОЯСНЕНИЯ):');
+      for (const c of a.complaints) {
+        L.push('— ' + c.label + ' (' + c.days + ' дн.)' + (c.notes && c.notes.length ? ': ' + c.notes.join('; ') : ''));
+      }
+      for (const n of a.complaintNotes || []) L.push('— ' + U.fmtDateShort(n.date) + ' (без темы): ' + n.text);
+      L.push('');
+    } else if (a.complaintNotes && a.complaintNotes.length) {
+      L.push('ЖАЛОБЫ (БЕЗ ТЕМЫ):');
+      for (const n of a.complaintNotes) L.push('— ' + U.fmtDateShort(n.date) + ': ' + n.text);
+      L.push('');
+    }
     if (a.meds.length) {
       L.push('ЛЕКАРСТВА:');
       for (const m of a.meds) L.push('— ' + m.name + ': ' + m.days + ' дн.' + (m.doses.length ? ', дозы ' + m.doses.join(', ') : ''));
@@ -397,15 +514,6 @@
     }
     if (a.sideEffects.length) {
       L.push('ЧТО ОТМЕЧАЛОСЬ: ' + a.sideEffects.slice(0, 10).map(x => x.term + ' (' + x.count + ')').join(', '));
-      L.push('');
-    }
-    if (a.symptoms && a.symptoms.length) {
-      L.push('ПРОЯВЛЕНИЯ (ПОЧЕМУ И КАК):');
-      for (const sym of a.symptoms) {
-        L.push('— ' + sym.label + ' (' + sym.days + ' дн.)' +
-          (sym.why.length ? '; почему: ' + sym.why.join('; ') : '') +
-          (sym.how.length ? '; как проявляется: ' + sym.how.join('; ') : ''));
-      }
       L.push('');
     }
     if (a.links.length) {

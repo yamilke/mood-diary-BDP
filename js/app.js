@@ -61,7 +61,7 @@
 
     const map = {
       today: () => D.views.entry.render(view, U.todayISO(), signal),
-      entry: () => D.views.entry.render(view, /^\d{4}-\d{2}-\d{2}$/.test(r.params[0] || '') ? r.params[0] : U.todayISO(), signal),
+      entry: () => D.views.entry.render(view, r.params[0], signal),
       history: () => D.views.history.render(view, signal),
       triad: () => D.views.triad.render(view, signal, r.params[0] || U.todayISO()),
       analysis: () => D.views.analysis.render(view, signal),
@@ -74,7 +74,7 @@
       return;
     }
 
-    setActiveTab(name === 'entry' ? 'entry' : name);
+    setActiveTab(name);
     map[name]();
     window.scrollTo(0, 0);
     document.title = ({

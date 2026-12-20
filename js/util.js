@@ -109,14 +109,6 @@
     return num / Math.sqrt(dx * dy);
   }
 
-  function debounce(fn, ms) {
-    let t = null;
-    return function (...args) {
-      clearTimeout(t);
-      t = setTimeout(() => fn.apply(this, args), ms);
-    };
-  }
-
   function plural(n, one, few, many) {
     const a = Math.abs(n) % 100;
     const b = a % 10;
@@ -133,10 +125,34 @@
     return String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).replace('.', ',');
   }
 
+  /** Время «23:30» / «7.05» / «7» → минуты от полуночи; null, если не время. */
+  function parseTime(s) {
+    const m = String(s == null ? '' : s).trim().match(/^(\d{1,2})(?:[:.\s]?(\d{2}))?$/);
+    if (!m) return null;
+    const h = parseInt(m[1], 10);
+    const min = m[2] ? parseInt(m[2], 10) : 0;
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+    return h * 60 + min;
+  }
+
+  /** Часы сна по времени засыпания и пробуждения (с переходом через полночь). */
+  function sleepDuration(bed, wake) {
+    const b = parseTime(bed), w = parseTime(wake);
+    if (b == null || w == null) return null;
+    let mins = w - b;
+    if (mins <= 0) mins += 1440;
+    if (mins >= 1440) return null;
+    const hours = Math.round(mins / 15) / 4; // ближайшие 15 минут
+    const h = Math.floor(mins / 60), m = mins % 60;
+    const text = h ? (h + ' ч' + (m ? ' ' + m + ' мин' : '')) : (m + ' мин');
+    return { minutes: mins, hours, h, m, text };
+  }
+
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
-    clamp, esc, uid, avg, median, round1, pearson, debounce, plural, num
+    clamp, esc, uid, avg, median, round1, pearson, plural, num,
+    parseTime, sleepDuration
   };
 })();

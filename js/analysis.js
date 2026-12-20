@@ -9,6 +9,15 @@
   const isNum = v => typeof v === 'number' && isFinite(v);
   const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
 
+  /** Часы сна: из поля hours, а если его нет — считаем по времени засыпания и пробуждения. */
+  function sleepHoursOf(e) {
+    const sl = e && e.sleep;
+    if (!sl) return null;
+    if (isNum(sl.hours)) return sl.hours;
+    const d = U.sleepDuration ? U.sleepDuration(sl.bed, sl.wake) : null;
+    return d ? d.hours : null;
+  }
+
   /* ---------- словарь и правила отрицаний ---------- */
 
   const NEG_BEFORE = new Set(['не', 'нет', 'без', 'ни', 'никак', 'никакой', 'никакая', 'никаких', 'никакого']);
@@ -37,8 +46,6 @@
       mutedTerms: (l && Array.isArray(l.mutedTerms) && l.mutedTerms) || [],
       hiddenQuestions: (l && Array.isArray(l.hiddenQuestions) && l.hiddenQuestions) || [],
       dismissedWords: (l && Array.isArray(l.dismissedWords) && l.dismissedWords) || [],
-      customSymptoms: (l && Array.isArray(l.customSymptoms) && l.customSymptoms) || [],
-      hiddenSymptoms: (l && Array.isArray(l.hiddenSymptoms) && l.hiddenSymptoms) || [],
       customTags: (l && l.customTags && typeof l.customTags === 'object') ? l.customTags : {},
       hiddenTags: (l && l.hiddenTags && typeof l.hiddenTags === 'object') ? l.hiddenTags : {}
     };
@@ -151,6 +158,80 @@
     return false;
   }
 
+  /** Уникальный список жалоб записи (новое поле + старые группы для совместимости). */
+  function entryComplaints(e) {
+    const out = [];
+    const push = x => {
+      const t = typeof x === 'string' ? x.trim() : '';
+      const key = norm(t).trim();
+      if (!t || !key || out.some(y => norm(y).trim() === key)) return;
+      out.push(t);
+    };
+    [e.complaints, e.anxietyTags, e.anxietyBody, e.symptoms].forEach(list => {
+      if (Array.isArray(list)) list.forEach(push);
+    });
+    return out;
+  }
+
+  /** Пояснения к теме жалобы за день: своё пояснение + старое «почему/как» + общий текст. */
+  function complaintNotesFor(e, label) {
+    const out = [];
+    const add = s => {
+      const t = String(s || '').trim();
+      if (!t) return;
+      if (!out.some(x => norm(x) === norm(t))) out.push(t);
+    };
+    if (e.complaintDetails && typeof e.complaintDetails === 'object' && !Array.isArray(e.complaintDetails)) {
+      const key = norm(label).trim();
+      for (const k of Object.keys(e.complaintDetails)) {
+        if (norm(k).trim() === key) add(e.complaintDetails[k]);
+      }
+    }
+    if (e.symptomDetails && typeof e.symptomDetails === 'object' && !Array.isArray(e.symptomDetails)) {
+      const key = norm(label).trim();
+      for (const k of Object.keys(e.symptomDetails)) {
+        if (norm(k).trim() !== key) continue;
+        const d = e.symptomDetails[k] || {};
+        add([d.why, d.how].map(x => String(x || '').trim()).filter(Boolean).join('; '));
+      }
+    }
+    add(e.anxietyWhy);
+    return out;
+  }
+
+  /** Сводка по жалобам: темы, дни и твои пояснения к ним. */
+  function summarizeComplaints(entries, hiddenList) {
+    const hidden = new Set(Array.isArray(hiddenList) ? hiddenList.map(x => norm(x).trim()).filter(Boolean) : []);
+    const map = new Map();
+    const freeNotes = [];
+    for (const e of entries) {
+      const labels = entryComplaints(e);
+      for (const label of labels) {
+        const key = norm(label).trim();
+        if (!key || hidden.has(key)) continue;
+        if (!map.has(key)) map.set(key, { label, days: 0, dates: [], notes: [] });
+        const rec = map.get(key);
+        if (!rec.dates.includes(e.date)) { rec.days++; rec.dates.push(e.date); }
+        for (const note of complaintNotesFor(e, label)) {
+          if (!rec.notes.some(n => norm(n) === norm(note))) rec.notes.push(note);
+        }
+      }
+      const general = String(e.anxietyWhy || '').trim();
+      if (general && !labels.length) freeNotes.push({ date: e.date, text: general });
+    }
+    const list = Array.from(map.values()).sort((x, y) => y.days - x.days || x.label.localeCompare(y.label));
+    return { list, freeNotes };
+  }
+
+  /** Скрытые темы жалоб (новое поле + старые группы). */
+  function hiddenComplaints(learning) {
+    const ht = learning.hiddenTags || {};
+    const out = [];
+    const push = x => { if (typeof x === 'string' && x.trim() && !out.includes(x)) out.push(x); };
+    if (Array.isArray(ht.complaints)) ht.complaints.forEach(push);
+    return out;
+  }
+
   /** Текст записи для поиска упоминаний. Текст снов сюда НЕ входит — сон это не симптом. */
   function entryText(e) {
     const symDetails = e.symptomDetails && typeof e.symptomDetails === 'object' && !Array.isArray(e.symptomDetails)
@@ -159,8 +240,11 @@
           return [k, d.why, d.how].filter(Boolean).join(' ');
         }).join('\n')
       : '';
-    return [e.moodWhy, e.anxietyWhy, e.anxietyThoughts, e.anxietyHelp, e.panicNote, e.diary,
-      (e.symptoms || []).join(' '), symDetails,
+    const compDetails = e.complaintDetails && typeof e.complaintDetails === 'object' && !Array.isArray(e.complaintDetails)
+      ? Object.keys(e.complaintDetails).map(k => [k, e.complaintDetails[k]].filter(Boolean).join(' ')).join('\n')
+      : '';
+    return [e.moodWhy, e.anxietyWhy, e.anxietyThoughts, e.anxietyHelp, e.panicNote, e.psychoticNote, e.diary,
+      entryComplaints(e).join(' '), compDetails, symDetails,
       (e.meds || []).map(m => m.effect).join(' ')]
       .filter(Boolean).join('\n');
   }
@@ -168,8 +252,14 @@
   function hasContent(e) {
     if (!e) return false;
     if (isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability)) return true;
-    if ((e.moodTags || []).some(Boolean) || (e.anxietyTags || []).some(Boolean) || (e.anxietyBody || []).some(Boolean)) return true;
-    if ((e.symptoms || []).some(Boolean)) return true;
+    if ((e.moodTags || []).some(Boolean)) return true;
+    if (entryComplaints(e).length) return true;
+    const cd = e.complaintDetails;
+    if (cd && typeof cd === 'object' && !Array.isArray(cd)) {
+      for (const k of Object.keys(cd)) {
+        if (String(cd[k] || '').trim()) return true;
+      }
+    }
     const sd = e.symptomDetails;
     if (sd && typeof sd === 'object' && !Array.isArray(sd)) {
       for (const k of Object.keys(sd)) {
@@ -181,6 +271,7 @@
     if ((e.anxietyThoughts || '').trim() || (e.anxietyHelp || '').trim()) return true;
     if ((e.appetite || '').trim() || e.panic) return true;
     if ((e.panicNote || '').trim()) return true;
+    if (e.psychotic || (e.psychoticNote || '').trim() || (e.psychoticDuration || '').trim() || e.psychoticNight) return true;
     const sl = e.sleep || {};
     if (isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings)) return true;
     if ((sl.bed || '').trim() || (sl.wake || '').trim()) return true;
@@ -357,7 +448,7 @@
 
     const moodVals = entries.map(e => e.mood).filter(isNum);
     const anxVals = entries.map(e => e.anxiety).filter(isNum);
-    const sleepVals = entries.map(e => e.sleep && e.sleep.hours).filter(isNum);
+    const sleepVals = entries.map(sleepHoursOf).filter(isNum);
     const qualityVals = entries.map(e => e.sleep && e.sleep.quality).filter(isNum);
     const energyVals = entries.map(e => e.energy).filter(isNum);
     const irritVals = entries.map(e => e.irritability).filter(isNum);
@@ -387,7 +478,10 @@
       { label: '6–8 ч', test: h => h >= 6 && h <= 8 },
       { label: 'больше 8 ч', test: h => h > 8 }
     ].map(b => {
-      const rows = entries.filter(e => isNum(e.sleep && e.sleep.hours) && b.test(e.sleep.hours));
+      const rows = entries.filter(e => {
+        const h = sleepHoursOf(e);
+        return isNum(h) && b.test(h);
+      });
       return {
         label: b.label,
         n: rows.length,
@@ -421,30 +515,32 @@
       }
     }
 
-    const symptoms = [];
-    {
-      const smap = new Map();
-      for (const e of entries) {
-        const seenInEntry = new Set();
-        for (const rawLabel of e.symptoms || []) {
-          const label = String(rawLabel || '').trim();
-          if (!label) continue;
-          const key = label.toLowerCase();
-          if (!smap.has(key)) smap.set(key, { label, days: 0, dates: [], why: [], how: [] });
-          const rec = smap.get(key);
-          if (!seenInEntry.has(key)) { rec.days++; rec.dates.push(e.date); seenInEntry.add(key); }
-          const d = e.symptomDetails && e.symptomDetails[label];
-          if (d) {
-            const why = String(d.why || '').trim();
-            const how = String(d.how || '').trim();
-            if (why && !rec.why.includes(why)) rec.why.push(why);
-            if (how && !rec.how.includes(how)) rec.how.push(how);
-          }
-        }
+    const anxiety = {
+      avg: U.avg(anxVals), max: anxVals.length ? Math.max(...anxVals) : null, n: anxVals.length,
+      trend: (firstAnx != null && secondAnx != null) ? secondAnx - firstAnx : null
+    };
+    const learning = getLearning();
+    const hiddenTags = learning.hiddenTags || {};
+    const complaintSummary = summarizeComplaints(entries, hiddenComplaints(learning));
+    const complaints = complaintSummary.list;
+    const complaintNotes = complaintSummary.freeNotes;
+    const tags = {
+      mood: summarizeTags(entries, e => e.moodTags, hiddenTags.moodTags)
+    };
+
+    const psychoticList = [];
+    for (const e of entries) {
+      const note = String(e.psychoticNote || '').trim();
+      if (e.psychotic || note) {
+        psychoticList.push({
+          date: e.date,
+          note,
+          duration: String(e.psychoticDuration || '').trim(),
+          night: !!e.psychoticNight
+        });
       }
-      for (const rec of smap.values()) symptoms.push(rec);
-      symptoms.sort((x, y) => y.days - x.days || x.label.localeCompare(y.label));
     }
+    const psychoticDays = psychoticList.length;
 
     const triads = [];
     for (const e of entries) {
@@ -462,14 +558,6 @@
     }
 
     const diaryDays = entries.filter(e => e.diary && e.diary.trim()).length;
-
-    const learning = getLearning();
-    const hiddenTags = learning.hiddenTags || {};
-    const tags = {
-      mood: summarizeTags(entries, e => e.moodTags, hiddenTags.moodTags),
-      anxiety: summarizeTags(entries, e => e.anxietyTags, hiddenTags.anxietyTags),
-      body: summarizeTags(entries, e => e.anxietyBody, hiddenTags.anxietyBody)
-    };
 
     // пропущенные дни внутри периода (от первой до последней записи)
     const gaps = [];
@@ -508,13 +596,16 @@
       energy: U.avg(energyVals),
       irritability: U.avg(irritVals),
       panicDays,
+      psychoticDays,
+      psychotic: psychoticList,
       lowMoodStreak,
       dreams: countDreams(entries),
       meds,
       sideEffects,
       goodMoments,
       goodDays: goodDaysSet.size,
-      symptoms,
+      complaints,
+      complaintNotes,
       tags,
       triads,
       userQuestions,
@@ -522,8 +613,8 @@
       diaryDays,
       gaps,
       corr: {
-        sleepMood: U.pearson(entries.map(e => e.sleep && e.sleep.hours), entries.map(e => e.mood)),
-        sleepAnxiety: U.pearson(entries.map(e => e.sleep && e.sleep.hours), entries.map(e => e.anxiety)),
+        sleepMood: U.pearson(entries.map(sleepHoursOf), entries.map(e => e.mood)),
+        sleepAnxiety: U.pearson(entries.map(sleepHoursOf), entries.map(e => e.anxiety)),
         anxietyMood: U.pearson(entries.map(e => e.anxiety), entries.map(e => e.mood)),
         qualityMood: U.pearson(entries.map(e => e.sleep && e.sleep.quality), entries.map(e => e.mood))
       }
@@ -540,6 +631,12 @@
     const out = [];
     const has = term => a.sideEffects.some(s => s.term === term && s.count >= 1);
 
+    if (a.psychoticDays >= 1) {
+      const dates = (a.psychotic || []).map(p => U.fmtDateShort(p.date)).join(', ');
+      out.push('Отмечались психотические симптомы: ' + a.psychoticDays + ' ' +
+        U.plural(a.psychoticDays, 'день', 'дня', 'дней') + (dates ? ' (' + dates + ')' : '') +
+        '. Это важно рассказать психиатру, не дожидаясь планового приёма.');
+    }
     if (has('командные галлюцинации')) {
       out.push('Голоса отдают команды или приказы — срочно свяжись с психиатром. Если есть угроза жизни себе или другим — звони 112.');
     }
@@ -572,14 +669,23 @@
         U.plural(s.count, 'день', 'дня', 'дней') + ')').join(', ') +
         ' — это стоит обсудить с врачом в первую очередь, не дожидаясь конца периода.'
       : null;
+    let psychoticLine = '';
+    if (a.psychoticDays >= 1) {
+      const dates = (a.psychotic || []).map(p => U.fmtDateShort(p.date)).join(', ');
+      psychoticLine = 'Отмечались психотические симптомы: ' + a.psychoticDays + ' ' +
+        U.plural(a.psychoticDays, 'день', 'дня', 'дней') + (dates ? ' (' + dates + ')' : '') +
+        '. Это важно рассказать врачу.';
+    }
 
     if (N < 3) {
       if (urgentLine) out.push(urgentLine);
+      if (psychoticLine) out.push(psychoticLine);
       out.push('Пока слишком мало записей для связей — заполняй дневник хотя бы 3–5 дней, и здесь появятся наблюдения.');
       return out;
     }
 
     if (urgentLine) out.push(urgentLine);
+    if (psychoticLine) out.push(psychoticLine);
 
     const c = a.corr;
     if (c.sleepMood != null && Math.abs(c.sleepMood) >= 0.35 && a.sleep.n >= 4) {
@@ -662,7 +768,7 @@
     }
 
     if (a.panicDays >= 2) {
-      const panicSleep = U.avg(a.entries.filter(e => e.panic).map(e => e.sleep && e.sleep.hours).filter(isNum));
+      const panicSleep = U.avg(a.entries.filter(e => e.panic).map(sleepHoursOf).filter(isNum));
       if (panicSleep != null && a.sleep.avg != null && panicSleep < a.sleep.avg - 0.5) {
         out.push('В дни с паническими эпизодами сон был короче обычного (' + U.num(panicSleep) + ' ч против ' + U.num(a.sleep.avg) + ' ч).');
       } else {
@@ -740,6 +846,14 @@
       if (lam) {
         push('Сыпь на фоне «' + lam.name + '». Это может быть опасная кожная реакция — что делать и нужно ли срочно менять лечение?', true, true);
       }
+    }
+
+    // психотические симптомы из «Дополнительно» — важно обсудить с врачом
+    if (a.psychoticDays >= 1) {
+      const dates = (a.psychotic || []).map(p => U.fmtDateShort(p.date)).join(', ');
+      push('Отмечались психотические симптомы: ' + a.psychoticDays + ' ' +
+        U.plural(a.psychoticDays, 'день', 'дня', 'дней') + (dates ? ' (' + dates + ')' : '') +
+        '. Нужно ли менять лечение и что делать, если это повторится?', true, true);
     }
 
     if (a.n < 3) {
@@ -843,15 +957,12 @@
       }
     }
     const tagStems = new Set();
-    ['moodTags', 'anxietyTags', 'anxietyBody', 'appetites', 'defaultSymptoms'].forEach(key => {
-      ((D.data && D.data[key]) || []).forEach(x => tokenize(x).forEach(t => {
+    [D.data.moodTags, D.data.complaintTags, D.data.appetites].forEach(list => {
+      (list || []).forEach(x => tokenize(x).forEach(t => {
         if (t.length >= 4) tagStems.add(stem(t));
       }));
     });
-    (l.customSymptoms || []).forEach(x => tokenize(x).forEach(t => {
-      if (t.length >= 4) tagStems.add(stem(t));
-    }));
-    ['moodTags', 'anxietyTags', 'anxietyBody'].forEach(g => {
+    ['moodTags', 'complaints'].forEach(g => {
       ((l.customTags && l.customTags[g]) || []).forEach(x => tokenize(x).forEach(t => {
         if (t.length >= 4) tagStems.add(stem(t));
       }));
@@ -891,6 +1002,6 @@
 
   D.analyze = {
     period, hasContent, detectTerms, entryText, extractDiaryQuestions,
-    suggestWords, buildTermDefs, questionKey
+    suggestWords, buildTermDefs, questionKey, sleepHoursOf
   };
 })();

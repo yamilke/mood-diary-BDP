@@ -41,19 +41,15 @@
     if (e.mood != null) bits.push('настроение ' + U.num(e.mood, 0) + '/10');
     if (e.anxiety != null) bits.push('тревога ' + U.num(e.anxiety, 0) + '/10');
     if (e.energy != null) bits.push('энергия ' + U.num(e.energy, 0) + '/10');
-    if (e.symptoms.length) bits.push('проявления: ' + e.symptoms.join(', '));
+    if (e.complaints.length) bits.push('жалобы: ' + e.complaints.join(', '));
     const notes = [];
     if ((e.moodWhy || '').trim()) notes.push('настроение: ' + e.moodWhy.trim());
     if ((e.anxietyWhy || '').trim()) notes.push('тревога: ' + e.anxietyWhy.trim());
     if ((e.anxietyThoughts || '').trim()) notes.push('мысли при тревоге: ' + e.anxietyThoughts.trim());
     if ((e.anxietyHelp || '').trim()) notes.push('что помогает: ' + e.anxietyHelp.trim());
-    for (const label of e.symptoms) {
-      const d = e.symptomDetails[label];
-      if (!d) continue;
-      const parts = [];
-      if ((d.why || '').trim()) parts.push('почему — ' + d.why.trim());
-      if ((d.how || '').trim()) parts.push('как — ' + d.how.trim());
-      if (parts.length) notes.push(label + ': ' + parts.join('; '));
+    for (const label of e.complaints) {
+      const note = e.complaintDetails && e.complaintDetails[label];
+      if ((note || '').trim()) notes.push(label + ': ' + note.trim());
     }
     if ((e.diary || '').trim()) notes.push('дневник: ' + (e.diary.trim().length > 160 ? e.diary.trim().slice(0, 160) + '…' : e.diary.trim()));
     if (e.good.length) notes.push('хорошие моменты: ' + e.good.slice(0, 4).join(', '));
@@ -72,32 +68,34 @@
     return html;
   }
 
-  function suggestionsFromEntry(e, mode) {
-    const symWhy = [];
-    const symHow = [];
-    for (const label of e.symptoms || []) {
-      const d = e.symptomDetails && e.symptomDetails[label];
-      if (!d) continue;
-      if ((d.why || '').trim()) symWhy.push(label + ': ' + d.why.trim());
-      if ((d.how || '').trim()) symHow.push(label + ': ' + d.how.trim());
+  function complaintBits(e) {
+    const notes = [];
+    for (const label of e.complaints || []) {
+      const note = e.complaintDetails && e.complaintDetails[label];
+      if ((note || '').trim()) notes.push(label + ': ' + note.trim());
     }
+    return { notes };
+  }
+
+  function suggestionsFromEntry(e, mode) {
+    const { notes } = complaintBits(e);
     if (mode === 'act') {
       return {
-        openness: symWhy.join('; ') || (e.anxietyWhy || '').trim() || (e.anxietyThoughts || '').trim() || (e.moodWhy || '').trim(),
-        awareness: [e.symptoms.join(', '), symHow.join('; ')].filter(Boolean).join(' — '),
-        action: e.good.length ? e.good.join(', ') : (e.anxietyHelp || '').trim() || (e.questions.length ? e.questions[0] : (e.diary || '').trim())
+        openness: notes.join('; ') || (e.anxietyWhy || '').trim() || (e.moodWhy || '').trim(),
+        awareness: e.complaints.join(', '),
+        action: e.good.length ? e.good.join(', ') : (e.questions.length ? e.questions[0] : (e.diary || '').trim())
       };
     }
     const emot = [];
     if (e.mood != null) emot.push('настроение ' + U.num(e.mood, 0) + '/10');
     if (e.anxiety != null) emot.push('тревога ' + U.num(e.anxiety, 0) + '/10');
-    if (e.symptoms.length) emot.push(e.symptoms.join(', '));
+    if (e.complaints.length) emot.push(e.complaints.join(', '));
     if (e.energy != null) emot.push('энергия ' + U.num(e.energy, 0) + '/10');
-    const thought = [e.moodWhy, e.anxietyWhy, e.anxietyThoughts].map(s => (s || '').trim()).filter(Boolean).join('; ');
+    const thought = [e.moodWhy, e.anxietyWhy, (e.anxietyThoughts || '').trim()].map(s => (s || '').trim()).filter(Boolean).join('; ');
     const behavior = (e.diary || '').trim() || (e.panicNote || '').trim() ||
       (e.good.length ? 'Хорошие моменты: ' + e.good.join(', ') : '');
     return {
-      thought: thought || symWhy.join('; '),
+      thought: thought || notes.join('; '),
       emotion: emot.join(', '),
       behavior
     };
