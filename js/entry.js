@@ -15,6 +15,9 @@
     'sleep.awakenings': { min: 0, max: 10, step: 1, label: 'Пробуждений за ночь' }
   };
 
+  /** Оценки, которые удобно ставить кнопками-цифрами (0–10). */
+  const quickScales = ['mood', 'anxiety', 'energy', 'irritability'];
+
   function getPath(obj, path) {
     return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
   }
@@ -33,6 +36,16 @@
     const empty = value == null || value === '';
     const pos = empty ? Math.round((def.min + def.max) / 2) : value;
     const pct = U.clamp((pos - def.min) / (def.max - def.min), 0, 1) * 100;
+    let quick = '';
+    if (quickScales.includes(path)) {
+      const nums = [];
+      for (let i = def.min; i <= def.max; i++) {
+        const on = !empty && Number(value) === i;
+        nums.push('<button type="button" class="qscore' + (on ? ' is-on' : '') + '" data-quick-val="' + i +
+          '" aria-label="' + U.esc(def.label) + ': ' + i + '" aria-pressed="' + on + '">' + i + '</button>');
+      }
+      quick = '<div class="quick-scores" data-quick="' + path + '">' + nums.join('') + '</div>';
+    }
     return '' +
       '<div class="slider" data-slider="' + path + '">' +
       '<div class="slider-top">' +
@@ -43,6 +56,7 @@
       'style="--pct:' + pct.toFixed(1) + '%" ' +
       'data-field="' + path + '" class="' + (empty ? 'is-empty' : '') + '" aria-label="' + U.esc(def.label) + '">' +
       '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>' +
+      quick +
       '</div>';
   }
 
@@ -254,7 +268,19 @@
       : '';
     const qPreview = e.questions.filter(Boolean).length ? e.questions.filter(Boolean).length + ' шт.' : '';
 
+    const entryCount = Object.keys(S().state.entries || {}).length;
+    const showIntro = isToday && !S().settings().introDone && entryCount < 3;
+
     const html = '' +
+      (showIntro
+        ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
+          '<div class="card-body"><ul class="intro-list">' +
+          '<li>Оцени настроение и тревогу от 0 до 10 — нажми цифру или подвинь ползунок.</li>' +
+          '<li>Ниже раскрывай разделы и отмечай, что было. Обязательных полей нет.</li>' +
+          '<li>Всё сохраняется само на этом телефоне. Отчёт для врача — во вкладке «Отчёт».</li>' +
+          '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
+        : '') +
+
       '<div class="daynav">' +
       '<button type="button" class="nav-btn" data-goto="#/entry/' + prev + '" aria-label="Предыдущий день">‹</button>' +
       '<div class="daynav-center">' +
@@ -272,6 +298,7 @@
       '<div class="card-body">' +
       sliderHtml('mood', e.mood) +
       sliderHtml('anxiety', e.anxiety) +
+      '<p class="hint auto-hint">Нажми цифру или подвинь ползунок — оценка сохранится сама.</p>' +
       '</div></div>' +
 
       section('mood', 'Настроение и что повлияло', moodPreview,
@@ -510,6 +537,18 @@
         valEl.textContent = U.num(v, parseFloat(el.step) < 1 ? 1 : 0);
         valEl.classList.remove('is-empty');
       }
+      markQuick(el);
+    };
+
+    const markQuick = el => {
+      const wrap = el.closest('[data-slider]');
+      if (!wrap) return;
+      const v = el.classList.contains('is-empty') ? null : String(parseFloat(el.value));
+      wrap.querySelectorAll('[data-quick-val]').forEach(b => {
+        const on = v != null && b.getAttribute('data-quick-val') === v;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     };
 
     const onInput = ev => {
@@ -539,6 +578,29 @@
     }, opts);
 
     container.addEventListener('click', ev => {
+      // закрыть подсказки первого запуска
+      const introDone = ev.target.closest('[data-intro-done]');
+      if (introDone) {
+        S().settings().introDone = true;
+        S().save();
+        const card = introDone.closest('.intro-card');
+        if (card) card.remove();
+        return;
+      }
+
+      // кнопка-цифра: быстрый ввод оценки
+      const qscore = ev.target.closest('[data-quick-val]');
+      if (qscore) {
+        const wrap = qscore.closest('[data-slider]');
+        const input = wrap && wrap.querySelector('input[type="range"]');
+        if (!input) return;
+        input.value = qscore.getAttribute('data-quick-val');
+        markRange(input);
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
       // тап по ползунку без сдвига (значение осталось на середине) тоже фиксируем
       const emptyRange = ev.target.closest('input[type="range"].is-empty');
       if (emptyRange) {

@@ -12,6 +12,13 @@
     D.store.settings().reportDays = n;
     D.store.save();
   }
+  function isCompact() {
+    return !!D.store.settings().reportCompact;
+  }
+  function setCompact(on) {
+    D.store.settings().reportCompact = !!on;
+    D.store.save();
+  }
 
   /* ---------- графики ---------- */
 
@@ -64,6 +71,16 @@
     return '<div class="chips period-chips">' + [7, 14, 30, 90].map(n =>
       '<button type="button" class="chip' + (n === cur ? ' is-on' : '') + '" data-period="' + n + '">' + n + ' дн.</button>'
     ).join('') + '</div>';
+  }
+
+  /** Переключатель «полный / на одну страницу». */
+  function modeChips() {
+    const compact = isCompact();
+    return '<div class="chips report-mode">' +
+      '<button type="button" class="chip' + (compact ? '' : ' is-on') + '" data-compact="0">Полный отчёт</button>' +
+      '<button type="button" class="chip' + (compact ? ' is-on' : '') + '" data-compact="1">На одну страницу</button>' +
+      '</div>' +
+      '<p class="mode-hint">Краткая версия помещается на один лист — её удобно распечатать и взять с собой к врачу.</p>';
   }
 
   function sortedGoodMoments(list) {
@@ -273,7 +290,8 @@
   }
 
   /** Короткая сводка на первую страницу отчёта / PDF. */
-  function summaryHtml(a) {
+  function summaryHtml(a, opts) {
+    const qLimit = (opts && opts.qLimit) || 3;
     const rows = [];
     const add = (label, value) => {
       if (!value) return;
@@ -326,8 +344,8 @@
     }
 
     if (a.questions && a.questions.length) {
-      const qs = a.questions.slice(0, 3).map((q, i) => (i + 1) + '. ' + U.esc(q.text));
-      if (a.questions.length > 3) qs.push('и ещё ' + (a.questions.length - 3));
+      const qs = a.questions.slice(0, qLimit).map((q, i) => (i + 1) + '. ' + U.esc(q.text));
+      if (a.questions.length > qLimit) qs.push('и ещё ' + (a.questions.length - qLimit));
       add('Вопросы к врачу', qs.join('<br>'));
     }
 
@@ -338,9 +356,44 @@
       '</div>';
   }
 
+  /** Компактная версия отчёта: главное на одном листе. */
+  function compactBody(a, s) {
+    let html = '<div class="report is-compact" id="reportBody">';
+
+    html += '<div class="rep-head">' +
+      '<div class="rep-title">Дневник состояния</div>' +
+      '<div class="rep-sub">' + U.esc(s.name ? s.name + ' · ' : '') + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) +
+      ' · кратко для врача</div>' +
+      '</div>';
+
+    html += '<div class="stat-grid compact-stats">' +
+      stat('Настроение', a.mood.avg, '/10', moodTone(a.mood.avg)) +
+      stat('Тревога', a.anxiety.avg, '/10', anxTone(a.anxiety.avg)) +
+      stat('Сон', a.sleep.avg, ' ч', '') +
+      stat('Заполнено', a.n, ' из ' + a.days, '') +
+      '</div>';
+
+    if (a.warnings && a.warnings.length) {
+      html += '<div class="card alert-card"><div class="card-head"><span class="card-title">Важно</span></div>' +
+        '<div class="card-body">' + a.warnings.map(w => '<p>' + U.esc(w) + '</p>').join('') + '</div></div>';
+    }
+
+    html += summaryHtml(a, { qLimit: 6 });
+
+    if (a.links.length) {
+      html += '<div class="rep-block rep-links"><h2>Возможные связи</h2><ul class="insight-list">' +
+        a.links.slice(0, 4).map(l => '<li>' + U.esc(shorten(l, 160)) + '</li>').join('') + '</ul></div>';
+    }
+
+    html += '<p class="disclaimer">Отчёт собран автоматически из дневника на телефоне. Это не медицинское заключение и не диагноз.</p>';
+    html += '</div>';
+    return html;
+  }
+
   function renderReport(container, signal) {
     const a = D.analyze.period(currentPeriod());
     const s = D.store.settings();
+    const compact = isCompact();
 
     let html = '<div class="view-head"><h1>Отчёт для врача</h1>' +
       '<p class="sub">' + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</p></div>';
@@ -354,11 +407,21 @@
       return;
     }
 
+    html += modeChips();
+
     html += '<div class="report-actions no-print">' +
       '<button type="button" class="btn primary" id="btnPrint">Печать / PDF</button>' +
       '<button type="button" class="btn" id="btnShare">Поделиться</button>' +
       '<button type="button" class="btn" id="btnCopy">Копировать</button>' +
       '</div>';
+
+    if (compact) {
+      html += compactBody(a, s);
+      container.innerHTML = html;
+      D._lastAnalysis = a;
+      bind(container, signal);
+      return;
+    }
 
     html += '<div class="report" id="reportBody">';
 
@@ -597,6 +660,13 @@
       const p = ev.target.closest('[data-period]');
       if (p) {
         setPeriod(parseInt(p.getAttribute('data-period'), 10));
+        D.rerender();
+        return;
+      }
+
+      const c = ev.target.closest('[data-compact]');
+      if (c) {
+        setCompact(c.getAttribute('data-compact') === '1');
         D.rerender();
         return;
       }

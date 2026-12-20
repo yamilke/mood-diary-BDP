@@ -9,6 +9,32 @@
   const isNum = v => typeof v === 'number' && isFinite(v);
   const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
 
+  // Пороги, чтобы не делать выводов по 2–4 случайным дням.
+  const MIN_STAT_DAYS = 8;    // минимум дней с оценками для сравнений, связей и коэффициентов
+  const MIN_HALF_DAYS = 3;    // минимум записей в каждой половине периода для тренда
+  const MIN_GROUP_DAYS = 3;   // минимум дней в каждой сравниваемой группе
+  const MAX_AUTO_QUESTIONS = 7; // максимум авто-вопросов врачу (без срочных и своих)
+
+  /** «20 дек» — короткая дата для оснований вывода. */
+  function dayLabel(iso) {
+    return U.fmtDateShort(iso).replace(/^[^,]*, /, '');
+  }
+
+  /** До `limit` дат по возрастанию: «12, 14, 20 дек». */
+  function dayList(dates, limit) {
+    const uniq = Array.from(new Set((dates || []).filter(Boolean))).sort();
+    const max = limit || 4;
+    const shown = uniq.slice(0, max).map(dayLabel);
+    return shown.join(', ') + (uniq.length > max ? ' и ещё ' + (uniq.length - max) : '');
+  }
+
+  /** Короткая цитата для пояснения вывода. */
+  function snip(text, n) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const max = n || 60;
+    return t.length > max ? t.slice(0, max - 1) + '…' : t;
+  }
+
   /** Часы сна: из поля hours, а если его нет — считаем по времени засыпания и пробуждения. */
   function sleepHoursOf(e) {
     const sl = e && e.sleep;
@@ -21,16 +47,42 @@
   /* ---------- словарь и правила отрицаний ---------- */
 
   const NEG_BEFORE = new Set(['не', 'нет', 'без', 'ни', 'никак', 'никакой', 'никакая', 'никаких', 'никакого']);
-  const NEG_BRIDGE = new Set(['было', 'бывает', 'бывают', 'был', 'была', 'были',
-    'ощущал', 'ощущаю', 'ощущала', 'чувствовал', 'чувствую', 'чувствовала',
-    'замечал', 'замечаю', 'замечала', 'беспокоит', 'беспокоило', 'тревожит', 'тревожило', 'мучает', 'мучило']);
-  const NEG_AFTER_DIRECT = new Set(['нет']);
-  const NEG_AFTER_VERB = new Set(['беспокоит', 'беспокоило', 'беспокоят', 'тревожит', 'тревожило',
-    'было', 'были', 'бывает', 'ощущается', 'чувствуется', 'проявляется', 'мешает', 'мучает']);
+  const NEG_BRIDGE = new Set(['было', 'бывает', 'бывают', 'бывало', 'был', 'была', 'были',
+    'ощущал', 'ощущаю', 'ощущала', 'ощущалось', 'чувствовал', 'чувствую', 'чувствовала', 'чувствовалось',
+    'замечал', 'замечаю', 'замечала', 'отмечал', 'отмечаю', 'отмечала', 'наблюдал', 'наблюдаю',
+    'беспокоит', 'беспокоило', 'тревожит', 'тревожило', 'мучает', 'мучило',
+    'испытывал', 'испытываю', 'испытывала', 'проявляется', 'проявлялось', 'мешает', 'мешало',
+    'признаков', 'признака', 'признаки', 'симптомов', 'симптома', 'симптомы',
+    'жалоб', 'жалобы', 'проявлений', 'проявления', 'ощущения', 'ощущений']);
+  const NEG_AFTER_DIRECT = new Set(['нет', 'отсутствует', 'отсутствовал', 'отсутствовала',
+    'отсутствовало', 'отсутствуют', 'отсутствовали']);
+  const NEG_AFTER_VERB = new Set(['беспокоит', 'беспокоило', 'беспокоила', 'беспокоят', 'беспокоили',
+    'тревожит', 'тревожило', 'тревожила', 'тревожат', 'тревожили',
+    'было', 'были', 'бывает', 'бывало', 'ощущается', 'ощущалось', 'чувствуется', 'чувствовалось',
+    'проявляется', 'проявлялось', 'проявлялась', 'проявлялись',
+    'мешает', 'мешало', 'мешала', 'мешали', 'мучает', 'мучило', 'мучила', 'мучают', 'мучили',
+    'наблюдается', 'наблюдалось', 'наблюдалась', 'наблюдались',
+    'отмечается', 'отмечалось', 'отмечалась', 'отмечались',
+    'возникает', 'возникало', 'возникала', 'возникали',
+    'появляется', 'появлялось', 'появлялась', 'появлялись',
+    'случается', 'случалось', 'случалась', 'случались',
+    'повторяется', 'повторялось', 'повторялась', 'повторялись',
+    'возвращается', 'возвращалось', 'возвращалась', 'возвращались',
+    'ощущаю', 'чувствую', 'испытываю', 'замечаю', 'отмечаю', 'наблюдаю', 'вижу',
+    'выявлено', 'выявлена', 'обнаружено', 'обнаружена']);
   const RESOLVED_AFTER = new Set(['прошла', 'прошло', 'прошел', 'прошли', 'исчезла', 'исчезло',
     'ушла', 'ушло', 'отступила', 'отступило', 'проходят', 'проходит']);
   // Смягчители: «не очень тошнит» — это НЕ отрицание, а ослабленное утверждение
   const SOFTENERS = new Set(['очень', 'особо', 'слишком', 'так', 'абсолютно']);
+  // Двойное отрицание = есть: «без тошноты не обходится», «не могу не тошнить»
+  const DOUBLE_NEG_AFTER = new Set(['обходится', 'обходилось', 'обошлось', 'обошлись', 'обойтись',
+    'проходит', 'проходило', 'проходили']);
+  const DOUBLE_NEG_MODAL = new Set(['могу', 'может', 'мог', 'могла', 'могли', 'хочу', 'хочет', 'хотим',
+    'буду', 'будет', 'стану', 'умею']);
+  // Служебные слова, которые могут стоять между отрицанием и симптомом
+  const NEG_FILLER = new Set(['у', 'меня', 'тебя', 'его', 'ее', 'нас', 'вас', 'них', 'с', 'со', 'во', 'в',
+    'на', 'утром', 'днем', 'вечером', 'ночью', 'дома', 'на', 'этом', 'неделе', 'сегодня', 'вчера', 'давно',
+    'какой', 'каких', 'какой-либо', 'либо', 'такой', 'таковой', 'вообще', 'совсем', 'сейчас']);
 
   function tokenize(s) {
     return norm(s).split(/[^a-zа-я0-9]+/).filter(Boolean);
@@ -111,6 +163,10 @@
       // «Снилось, будто тошнит» и «боюсь, что бросят» — не разрываем клаузу запятой перед союзом
       .replace(/(снил[а-я]*|снитс[а-я]*|приснил[а-я]*|сон|сны)\s*,\s*(?=(?:будто|что|про|словно)(?:\s|$))/g, '$1 ')
       .replace(/,\s*(?=(?:что|кто|чего|чем|как|где|когда|куда|зачем|почему|будто|словно|если|то)(?:\s|$))/g, ' ')
+      // «Тошнота? Нет, не тошнит» — вопрос-эхо с отрицанием считаем отрицанием
+      .replace(/\s*\?\s*(?:да\s+)?(?:нет|неа|не)(?=\s|$|[.,!?;:—–-])/g, ' не было')
+      // «Тошнота прошла, но не полностью» — не разрываем, чтобы увидеть остаток
+      .replace(/(прошл[а-я]*|проход[а-я]*|исчезл[а-я]*|отступил[а-я]*)\s*,\s*(?:но\s+|а\s+)?(?=не\s+(?:полностью|до\s+конца|совсем|сильно)|частично(?:\s|$))/g, '$1 ')
       .split(/[.!?;:\n\r]+|[,—–]+/)
       .map(c => c.split(/[^a-zа-я0-9]+/).filter(Boolean))
       .filter(t => t.length);
@@ -151,19 +207,77 @@
     return -1;
   }
 
-  /** Проверяем отрицание: «не тошнит», «нет тошноты», «тошноты не было», «тошнота прошла». */
-  function negatedAt(tokens, start, end) {
-    const b1 = tokens[start - 1], b2 = tokens[start - 2];
+  /** Отрицание или «прошло» после симптома: окно до 6 слов («тошноты утром не было»). */
+  function negatedAfter(tokens, end) {
+    for (let d = 1; d <= 6; d++) {
+      const t = tokens[end + d];
+      if (!t) break;
+      if (NEG_AFTER_DIRECT.has(t)) return true;
+      if (RESOLVED_AFTER.has(t)) {
+        const prev = tokens[end + d - 1];
+        // «не прошла», «почти прошла» = всё ещё есть, не считаем отрицанием
+        if (prev === 'не' || prev === 'почти' || prev === 'едва') return false;
+        const a = tokens[end + d + 1], b = tokens[end + d + 2], c = tokens[end + d + 3];
+        // «прошла не полностью / не до конца / частично» — симптом ещё остался
+        if (a === 'частично' || a === 'наполовину') return false;
+        if (a === 'не' && (b === 'полностью' || b === 'совсем' || b === 'сильно' ||
+            (b === 'до' && c === 'конца'))) return false;
+        return true;
+      }
+      if (t === 'не') {
+        const next = tokens[end + d + 1];
+        if (!next || SOFTENERS.has(next)) continue;
+        if (NEG_AFTER_VERB.has(next) || NEG_AFTER_DIRECT.has(next)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Отрицание до симптома: «не тошнит», «не было тошноты», «не было тошноты и головной боли». */
+  function negatedBefore(tokens, start) {
+    const b1 = tokens[start - 1], b2 = tokens[start - 2], b3 = tokens[start - 3], b4 = tokens[start - 4];
     if (b1 && NEG_BEFORE.has(b1)) {
       // «не очень тошнит» — смягчение, не отрицание
       if (b1 === 'не' && b2 && SOFTENERS.has(b2)) return false;
+      // «не могу не тошнить» — двойное отрицание = тошнит
+      if (b1 === 'не' && b2 && DOUBLE_NEG_MODAL.has(b2) && b3 === 'не') return false;
+      // «не без тошноты» — тошнота всё-таки есть
+      if (b1 === 'без' && b2 === 'не') return false;
       return true;
     }
     if (b2 && b1 && NEG_BEFORE.has(b2) && NEG_BRIDGE.has(b1)) return true;
-    const a1 = tokens[end + 1], a2 = tokens[end + 2];
-    if (a1 && (NEG_AFTER_DIRECT.has(a1) || RESOLVED_AFTER.has(a1))) return true;
-    if (a1 === 'не' && a2 && NEG_AFTER_VERB.has(a2)) return true;
+    // «не было тошноты и головной боли» / «не было у меня тошноты»
+    for (let d = 1; d <= 6; d++) {
+      const at = tokens[start - d];
+      if (!at) break;
+      if (!NEG_BEFORE.has(at)) continue;
+      let content = 0, ok = true;
+      for (let k = start - d + 1; k < start; k++) {
+        const mid = tokens[k];
+        if (NEG_BRIDGE.has(mid) || NEG_FILLER.has(mid) || mid === 'и' || mid === 'или') continue;
+        // один предмет/признак перед союзом: «тошноты и головной боли»
+        if (mid && (mid === 'и' || mid === 'или')) continue;
+        content++;
+        if (content > 1) { ok = false; break; }
+      }
+      // один «лишний» предмет допускаем только при наличии союза между отрицанием и симптомом
+      const between = tokens.slice(start - d + 1, start);
+      if (ok && content === 1 && !between.includes('и') && !between.includes('или')) ok = false;
+      if (ok) return true;
+    }
     return false;
+  }
+
+  /** Проверяем отрицание: «не тошнит», «нет тошноты», «тошноты утром не было», «тошнота прошла», двойное отрицание. */
+  function negatedAt(tokens, start, end) {
+    if (negatedBefore(tokens, start)) {
+      // «без тошноты не обходится» / «без тошноты не проходит» — тошнота есть
+      for (let d = 1; d <= 3; d++) {
+        if (tokens[end + d] === 'не' && DOUBLE_NEG_AFTER.has(tokens[end + d + 1])) return false;
+      }
+      return true;
+    }
+    return negatedAfter(tokens, end);
   }
 
   /** Уникальный список жалоб записи (новое поле + старые группы для совместимости). */
@@ -252,8 +366,7 @@
       ? Object.keys(e.complaintDetails).map(k => [k, e.complaintDetails[k]].filter(Boolean).join(' ')).join('\n')
       : '';
     return [e.moodWhy, e.anxietyWhy, e.anxietyThoughts, e.anxietyHelp, e.panicNote, e.psychoticNote, e.diary,
-      entryComplaints(e).join(' '), compDetails, symDetails,
-      (e.meds || []).map(m => m.effect).join(' ')]
+      entryComplaints(e).join(' '), compDetails, symDetails]
       .filter(Boolean).join('\n');
   }
 
@@ -310,38 +423,98 @@
     return false;
   }
 
+  /** Переносный смысл: «тошнит от одной мысли о работе» — не симптом, а образ. */
+  function isFigurativeMention(tokens, term, start, end) {
+    const from = Math.max(0, start - 2), to = Math.min(tokens.length, end + 7);
+    const s = ' ' + tokens.slice(from, to).join(' ') + ' ';
+    if (term === 'тошнота' || term === 'тошнота утром' || term === 'рвота') {
+      if (/ (?:тошнит|тошнило|подташнивает|подташнивало|мутит|мутило) от (?:одной |самой )?(?:мысли(?: о)?|воспоминаний|разговоров|общения|него|нее|них|этого|этого всего|всего этого)(?: |$)/.test(s)) return true;
+    }
+    if (term === 'сердцебиение' || term === 'тахикардия') {
+      if (/ (?:сердце|сердчишко) (?:замирает|замирало|замерло|прыгает|прыгало|выпрыгивает|выпрыгивало) от (?:счастья|радости|восторга|восхищения|предвкушения|красоты|любви|удовольствия)(?: |$)/.test(s)) return true;
+    }
+    if (term === 'головокружение') {
+      if (/ (?:голова|голову) (?:идет |пошла )?кругом от (?:забот|дел|впечатлений|новостей|выбора|цены|работы|учебы|суеты|покупок|всего|него|нее|них|этого)(?: |$)/.test(s)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Пересекающиеся симптомы: один день считается один раз.
+   * В каждой группе сначала идут более точные термины, потом общие:
+   * «утром тошнит» → «тошнота утром», а не ещё и «тошнота»; «тревожные мысли» → не «тревога».
+   */
+  const TERM_OVERLAP_GROUPS = [
+    [['тошнота утром', 'рвота'], ['тошнота']],
+    [['головокружение при вставании'], ['головокружение']],
+    [['тревожные мысли', 'кошмарные сны'], ['тревога']],
+    [['апатия'], ['ангедония', 'потеря интереса']],
+    [['мышечная слабость'], ['бессилие']],
+    [['внутренняя дрожь', 'серотониновый синдром'], ['тремор']],
+    [['тахикардия'], ['сердцебиение']],
+    [['нейролептический синдром', 'серотониновый синдром'], ['лихорадка']],
+    [['отёки на лице', 'отёки на ногах'], ['отёк']],
+    [['приступы гнева'], ['агрессивность']],
+    [['акатизия'], ['беспокойство']],
+    [['пожелтение глаз'], ['пожелтение кожи']]
+  ];
+
   /** Поиск упоминаний терминов с учётом отрицаний. Считаем дни, а не вхождения. */
   function detectTerms(entries) {
     const found = new Map(); // term -> {term, count, dates, negated}
     const termDefs = buildTermDefs();
+    const add = (term, positive) => {
+      if (!found.has(term)) found.set(term, { term, count: 0, dates: [], negated: 0 });
+      return found.get(term);
+    };
     for (const e of entries) {
       const text = entryText(e);
       if (!text) continue;
       // сны не считаем симптомами (и отдельным полем, и если написал «снился сон про…» в дневнике)
       const clauses = clauseTokens(text).filter(tokens => !isDreamClause(tokens));
       if (!clauses.length) continue;
+      const matched = new Map(); // term -> { positive, negated }
       for (const def of termDefs) {
         let positive = false, negated = false;
         for (const tokens of clauses) {
           for (const alias of def.aliases) {
             const start = findAlias(tokens, alias);
             if (start < 0) continue;
-            if (negatedAt(tokens, start, start + alias.length - 1)) negated = true;
+            const end = start + alias.length - 1;
+            if (isFigurativeMention(tokens, def.term, start, end)) continue;
+            if (negatedAt(tokens, start, end)) negated = true;
             else positive = true;
             break;
           }
           if (positive) break;
         }
-        if (positive) {
-          if (!found.has(def.term)) found.set(def.term, { term: def.term, count: 0, dates: [], negated: 0 });
-          const rec = found.get(def.term);
-          rec.count++;
-          rec.dates.push(e.date);
-        } else if (negated) {
-          if (!found.has(def.term)) found.set(def.term, { term: def.term, count: 0, dates: [], negated: 0 });
-          found.get(def.term).negated++;
+        if (positive || negated) matched.set(def.term, { positive, negated });
+      }
+      // если в этот день есть более точный термин, общий в этот день не считаем
+      const suppressed = new Set();
+      for (const tiers of TERM_OVERLAP_GROUPS) {
+        let higherMatched = false;
+        for (const tier of tiers) {
+          if (higherMatched) {
+            for (const t of tier) if (matched.has(t)) suppressed.add(t);
+          } else if (tier.some(t => {
+            const m = matched.get(t);
+            return m && m.positive;
+          })) {
+            higherMatched = true;
+          }
         }
       }
+      matched.forEach((m, term) => {
+        if (suppressed.has(term)) return;
+        if (m.positive) {
+          const rec = add(term, true);
+          rec.count++;
+          rec.dates.push(e.date);
+        } else if (m.negated) {
+          add(term, false).negated++;
+        }
+      });
     }
     return Array.from(found.values())
       .filter(r => r.count > 0)
@@ -462,11 +635,17 @@
     const irritVals = entries.map(e => e.irritability).filter(isNum);
     const awakeVals = entries.map(e => e.sleep && e.sleep.awakenings).filter(isNum);
 
-    const half = Math.floor(filled.length / 2);
-    const firstMood = U.avg(filled.slice(0, half).map(e => e.mood).filter(isNum));
-    const secondMood = U.avg(filled.slice(half).map(e => e.mood).filter(isNum));
-    const firstAnx = U.avg(filled.slice(0, half).map(e => e.anxiety).filter(isNum));
-    const secondAnx = U.avg(filled.slice(half).map(e => e.anxiety).filter(isNum));
+    // тренд — только если в каждой половине хватает записей с оценкой
+    const moodFilled = filled.filter(e => isNum(e.mood));
+    const anxFilled = filled.filter(e => isNum(e.anxiety));
+    const moodHalf = Math.floor(moodFilled.length / 2);
+    const anxHalf = Math.floor(anxFilled.length / 2);
+    const moodHalfOk = moodHalf >= MIN_HALF_DAYS && moodFilled.length - moodHalf >= MIN_HALF_DAYS;
+    const anxHalfOk = anxHalf >= MIN_HALF_DAYS && anxFilled.length - anxHalf >= MIN_HALF_DAYS;
+    const firstMood = moodHalfOk ? U.avg(moodFilled.slice(0, moodHalf).map(e => e.mood)) : null;
+    const secondMood = moodHalfOk ? U.avg(moodFilled.slice(moodHalf).map(e => e.mood)) : null;
+    const firstAnx = anxHalfOk ? U.avg(anxFilled.slice(0, anxHalf).map(e => e.anxiety)) : null;
+    const secondAnx = anxHalfOk ? U.avg(anxFilled.slice(anxHalf).map(e => e.anxiety)) : null;
 
     const panicDays = entries.filter(e => e.panic).length;
 
@@ -490,11 +669,15 @@
         const h = sleepHoursOf(e);
         return isNum(h) && b.test(h);
       });
+      const bMood = rows.map(e => e.mood).filter(isNum);
+      const bAnx = rows.map(e => e.anxiety).filter(isNum);
       return {
         label: b.label,
         n: rows.length,
-        mood: U.avg(rows.map(e => e.mood).filter(isNum)),
-        anxiety: U.avg(rows.map(e => e.anxiety).filter(isNum))
+        moodN: bMood.length,
+        anxietyN: bAnx.length,
+        mood: U.avg(bMood),
+        anxiety: U.avg(bAnx)
       };
     }).filter(b => b.n > 0);
 
@@ -596,11 +779,14 @@
         avg: U.avg(moodVals), min: moodVals.length ? Math.min(...moodVals) : null,
         max: moodVals.length ? Math.max(...moodVals) : null, n: moodVals.length,
         trend: (firstMood != null && secondMood != null) ? secondMood - firstMood : null,
-        first: firstMood, second: secondMood
+        first: firstMood, second: secondMood,
+        trendN: moodHalfOk ? [moodHalf, moodFilled.length - moodHalf] : null
       },
       anxiety: {
         avg: U.avg(anxVals), max: anxVals.length ? Math.max(...anxVals) : null, n: anxVals.length,
-        trend: (firstAnx != null && secondAnx != null) ? secondAnx - firstAnx : null
+        trend: (firstAnx != null && secondAnx != null) ? secondAnx - firstAnx : null,
+        first: firstAnx, second: secondAnx,
+        trendN: anxHalfOk ? [anxHalf, anxFilled.length - anxHalf] : null
       },
       sleep: {
         avg: U.avg(sleepVals), median: U.median(sleepVals), n: sleepVals.length,
@@ -674,10 +860,11 @@
     return out;
   }
 
-  /** «Возможные связи» — формулировки намеренно осторожные. */
+  /** «Возможные связи» — формулировки намеренно осторожные, с датами и цитатами-основаниями. */
   function buildLinks(a) {
     const out = [];
     const N = a.n;
+    const statDays = a.mood.n;
 
     const urgent = a.sideEffects.filter(s => URGENT_TERMS.has(s.term) && s.count >= 1);
     const urgentLine = urgent.length
@@ -696,63 +883,119 @@
     if (N < 3) {
       if (urgentLine) out.push(urgentLine);
       if (psychoticLine) out.push(psychoticLine);
-      out.push('Пока слишком мало записей для связей — заполняй дневник хотя бы 3–5 дней, и здесь появятся наблюдения.');
+      out.push('Пока слишком мало записей для связей — заполняй дневник хотя бы ' + MIN_STAT_DAYS + '–10 дней, и здесь появятся наблюдения.');
       return out;
     }
 
     if (urgentLine) out.push(urgentLine);
     if (psychoticLine) out.push(psychoticLine);
 
+    const enoughAll = N >= MIN_STAT_DAYS;
+    const enoughMood = enoughAll && statDays >= MIN_STAT_DAYS;
+    if (!enoughAll) {
+      out.push('Пока мало данных для сравнений и коэффициентов: заполнено ' + N + ' ' +
+        U.plural(N, 'день', 'дня', 'дней') + ' из ' + MIN_STAT_DAYS + '. Ниже — только заметные наблюдения и серии; связи появятся позже.');
+    } else if (!enoughMood) {
+      out.push('Пока мало дней с оценкой настроения (' + statDays + ' из ' + MIN_STAT_DAYS + ') — сравнения по настроению появятся позже.');
+    }
+
     const c = a.corr;
-    if (c.sleepMood != null && Math.abs(c.sleepMood) >= 0.35 && a.sleep.n >= 4) {
+    if (enoughMood && a.sleep.n >= MIN_STAT_DAYS && c.sleepMood != null && Math.abs(c.sleepMood) >= 0.35) {
+      const pairs = a.entries.filter(e => isNum(sleepHoursOf(e)) && isNum(e.mood));
+      const shortest = pairs.slice().sort((x, y) => sleepHoursOf(x) - sleepHoursOf(y) || x.date.localeCompare(y.date))[0];
       out.push('Возможная связь: сон и настроение. ' +
         (c.sleepMood > 0 ? 'В дни с более долгим сном настроение в среднем выше' : 'В дни с более долгим сном настроение в среднем ниже') +
-        ' (коэффициент ' + U.num(c.sleepMood, 2) + ').');
+        ' (коэффициент ' + U.num(c.sleepMood, 2) + ', по ' + pairs.length + ' ' +
+        U.plural(pairs.length, 'дню', 'дням', 'дням') + ' с оценками' +
+        (shortest ? '; самый короткий сон — ' + U.num(sleepHoursOf(shortest)) + ' ч, ' + dayLabel(shortest.date) : '') + ').');
     }
     const b6 = a.sleep.buckets.find(b => b.label === 'меньше 6 ч');
     const b68 = a.sleep.buckets.find(b => b.label === '6–8 ч');
-    if (b6 && b68 && b6.mood != null && b68.mood != null && Math.abs(b6.mood - b68.mood) >= 0.8) {
+    if (enoughMood && b6 && b68 && b6.moodN >= MIN_GROUP_DAYS && b68.moodN >= MIN_GROUP_DAYS &&
+        b6.mood != null && b68.mood != null && Math.abs(b6.mood - b68.mood) >= 0.8) {
       out.push('После сна меньше 6 ч настроение в среднем ' + U.num(b6.mood) +
-        '/10, а при 6–8 ч — ' + U.num(b68.mood) + '/10.');
+        '/10, а при 6–8 ч — ' + U.num(b68.mood) + '/10 (дней с оценками: ' + b6.moodN + ' и ' + b68.moodN + ').');
     }
 
-    if (c.anxietyMood != null && c.anxietyMood <= -0.35) {
-      out.push('Возможная связь: чем выше тревога, тем ниже настроение (коэффициент ' + U.num(c.anxietyMood, 2) + ').');
+    if (enoughMood && a.anxiety.n >= MIN_STAT_DAYS && c.anxietyMood != null && c.anxietyMood <= -0.35) {
+      const pairs = a.entries.filter(e => isNum(e.anxiety) && isNum(e.mood));
+      const maxAnx = pairs.slice().sort((x, y) => y.anxiety - x.anxiety || x.date.localeCompare(y.date))[0];
+      out.push('Возможная связь: чем выше тревога, тем ниже настроение (коэффициент ' + U.num(c.anxietyMood, 2) +
+        ', по ' + pairs.length + ' ' + U.plural(pairs.length, 'дню', 'дням', 'дням') + ' с оценками' +
+        (maxAnx ? '; самая высокая тревога — ' + U.num(maxAnx.anxiety) + '/10, ' + dayLabel(maxAnx.date) : '') + ').');
     }
 
-    if (a.mood.trend != null && Math.abs(a.mood.trend) >= 1) {
+    if (enoughMood && a.mood.trend != null && Math.abs(a.mood.trend) >= 1) {
       out.push('Настроение ' + (a.mood.trend > 0 ? 'выросло' : 'снизилось') + ' за период: в начале ~' +
-        U.num(a.mood.first) + '/10, в конце ~' + U.num(a.mood.second) + '/10.');
+        U.num(a.mood.first) + '/10, в конце ~' + U.num(a.mood.second) + '/10' +
+        (a.mood.trendN ? ' (записей: ' + a.mood.trendN[0] + ' и ' + a.mood.trendN[1] + ')' : '') + '.');
     }
-    if (a.anxiety.trend != null && Math.abs(a.anxiety.trend) >= 1.5) {
-      out.push('Тревога ' + (a.anxiety.trend > 0 ? 'усилилась' : 'уменьшилась') + ' за период: с ~' +
-        U.num(a.anxiety.avg != null ? a.anxiety.avg + a.anxiety.trend / 2 : null) + ' до ~' +
-        U.num(a.anxiety.avg != null ? a.anxiety.avg - a.anxiety.trend / 2 : null) + '/10.');
+    if (enoughAll && a.anxiety.n >= MIN_STAT_DAYS && a.anxiety.trend != null && Math.abs(a.anxiety.trend) >= 1.5) {
+      out.push('Тревога ' + (a.anxiety.trend > 0 ? 'усилилась' : 'уменьшилась') + ' за период: в начале ~' +
+        U.num(a.anxiety.first) + '/10, в конце ~' + U.num(a.anxiety.second) + '/10' +
+        (a.anxiety.trendN ? ' (записей: ' + a.anxiety.trendN[0] + ' и ' + a.anxiety.trendN[1] + ')' : '') + '.');
     }
 
     if (a.lowMoodStreak >= 3) {
+      const streakDates = [];
+      let run = [];
+      for (const e of a.filled) {
+        if (isNum(e.mood) && e.mood <= 4) run.push(e.date);
+        else { if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run); run = []; }
+      }
+      if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run);
       out.push('Было ' + a.lowMoodStreak + ' ' + U.plural(a.lowMoodStreak, 'день', 'дня', 'дней') +
-        ' подряд с настроением 4/10 или ниже — это стоит показать врачу.');
+        ' подряд с настроением 4/10 или ниже' +
+        (streakDates.length ? ' (' + dayList(streakDates, 5) + ')' : '') + ' — это стоит показать врачу.');
     }
 
     if (a.sleep.avg != null && a.sleep.avg < 6.5) {
-      out.push('Сон в среднем ' + U.num(a.sleep.avg) + ' ч — меньше 7. Это часто влияет и на настроение, и на тревогу.');
+      const short = a.entries.filter(e => isNum(sleepHoursOf(e)))
+        .sort((x, y) => sleepHoursOf(x) - sleepHoursOf(y) || x.date.localeCompare(y.date))[0];
+      out.push('Сон в среднем ' + U.num(a.sleep.avg) + ' ч — меньше 7' +
+        (short ? ' (минимум ' + U.num(sleepHoursOf(short)) + ' ч, ' + dayLabel(short.date) + ')' : '') +
+        '. Это часто влияет и на настроение, и на тревогу.');
     }
     if (a.sleep.awakenings != null && a.sleep.awakenings >= 1.5) {
       out.push('В среднем ' + U.num(a.sleep.awakenings) + ' пробуждения за ночь — сон прерывистый.');
     }
 
     // лекарства: настроение в дни приёма и без
-    for (const m of a.meds) {
-      if (m.days < 4) continue;
-      const key = m.name.toLowerCase();
-      const on = a.entries.filter(e => (e.meds || []).some(x => (x.name || '').trim().toLowerCase() === key));
-      const off = a.entries.filter(e => !(e.meds || []).some(x => (x.name || '').trim().toLowerCase() === key));
-      const onMood = U.avg(on.map(e => e.mood).filter(isNum));
-      const offMood = U.avg(off.map(e => e.mood).filter(isNum));
-      if (onMood != null && offMood != null && Math.abs(onMood - offMood) >= 1) {
-        out.push('В дни приёма «' + m.name + '» настроение в среднем ' + U.num(onMood) + '/10 против ' +
-          U.num(offMood) + '/10 в остальные дни. Это не доказывает причину — обсуди с врачом.');
+    if (enoughMood) {
+      for (const m of a.meds) {
+        if (m.days < 4) continue;
+        const key = m.name.toLowerCase();
+        const hasMed = e => (e.meds || []).some(x => (x.name || '').trim().toLowerCase() === key);
+        const on = a.entries.filter(e => hasMed(e) && isNum(e.mood));
+        const off = a.entries.filter(e => !hasMed(e) && isNum(e.mood));
+        if (on.length < MIN_GROUP_DAYS || off.length < MIN_GROUP_DAYS) continue;
+        const onMood = U.avg(on.map(e => e.mood));
+        const offMood = U.avg(off.map(e => e.mood));
+        if (onMood != null && offMood != null && Math.abs(onMood - offMood) >= 1) {
+          out.push('В дни приёма «' + m.name + '» настроение в среднем ' + U.num(onMood) + '/10 против ' +
+            U.num(offMood) + '/10 в остальные дни (дни приёма: ' + dayList(on.map(e => e.date), 4) +
+            '; записей с оценкой: ' + on.length + ' и ' + off.length + '). Это не доказывает причину — обсуди с врачом.');
+        }
+      }
+
+      // темы настроения: с темой и без неё
+      for (const t of (a.tags.mood || [])) {
+        if (t.days < MIN_GROUP_DAYS) continue;
+        const key = norm(t.label).trim();
+        const on = [], off = [];
+        for (const e of a.filled) {
+          if (!isNum(e.mood)) continue;
+          const hit = (e.moodTags || []).some(x => norm(x).trim() === key);
+          (hit ? on : off).push(e);
+        }
+        if (on.length < MIN_GROUP_DAYS || off.length < MIN_GROUP_DAYS) continue;
+        const onMood = U.avg(on.map(e => e.mood));
+        const offMood = U.avg(off.map(e => e.mood));
+        if (onMood != null && offMood != null && Math.abs(onMood - offMood) >= 0.8) {
+          const quote = t.notes && t.notes.length ? '; например: «' + snip(t.notes[0], 55) + '»' : '';
+          out.push('В дни с темой «' + t.label + '» настроение в среднем ' + U.num(onMood) + '/10, без неё — ' +
+            U.num(offMood) + '/10 (дни с темой: ' + dayList(on.map(e => e.date), 4) + quote + '). Это не доказывает причину — обсуди с врачом.');
+        }
       }
     }
 
@@ -764,10 +1007,11 @@
         out.push('«' + top.term + '» ' + (ml.onWith === ml.totalOn ? 'отмечалось в каждый день приёма' : 'чаще встречается в дни приёма') +
           ' «' + ml.med + '»: ' + ml.onWith + ' из ' + ml.totalOn + ' дней' +
           (ml.offWith === 0 ? ', а без него — ни разу' : ' против ' + ml.offWith + ' из ' + ml.totalOff + ' без него') +
-          '. Возможная связь — обсуди с врачом.');
+          ' (даты: ' + dayList(top.dates, 4) + '). Возможная связь — обсуди с врачом.');
       } else {
         out.push('Чаще всего в записях встречается «' + top.term + '» (' + top.count + ' ' +
-          U.plural(top.count, 'день', 'дня', 'дней') + '). Отрицаний в тексте: ' + (top.negated || 0) + '.');
+          U.plural(top.count, 'день', 'дня', 'дней') + (top.dates && top.dates.length ? '; ' + dayList(top.dates, 4) : '') + '). ' +
+          'Отрицаний в тексте: ' + (top.negated || 0) + '.');
       }
     }
     // остальные термины с предполагаемой связью с лекарством
@@ -775,7 +1019,8 @@
       if (!s.medLink || s.count < 2) continue;
       const ml = s.medLink;
       out.push('«' + s.term + '» встречается в дни приёма «' + ml.med + '»: ' + ml.onWith + ' из ' + ml.totalOn +
-        ' дней против ' + ml.offWith + ' из ' + ml.totalOff + ' без него.');
+        ' дней против ' + ml.offWith + ' из ' + ml.totalOff + ' без него' +
+        (s.dates && s.dates.length ? ' (даты: ' + dayList(s.dates, 3) + ')' : '') + '.');
     }
 
     if (a.dreams.nightmares >= 2) {
@@ -784,21 +1029,28 @@
     }
 
     if (a.panicDays >= 2) {
-      const panicSleep = U.avg(a.entries.filter(e => e.panic).map(sleepHoursOf).filter(isNum));
+      const panicEntries = a.entries.filter(e => e.panic);
+      const panicSleep = U.avg(panicEntries.map(sleepHoursOf).filter(isNum));
       if (panicSleep != null && a.sleep.avg != null && panicSleep < a.sleep.avg - 0.5) {
-        out.push('В дни с паническими эпизодами сон был короче обычного (' + U.num(panicSleep) + ' ч против ' + U.num(a.sleep.avg) + ' ч).');
+        out.push('В дни с паническими эпизодами сон был короче обычного (' + U.num(panicSleep) + ' ч против ' + U.num(a.sleep.avg) +
+          ' ч; дни паники: ' + dayList(panicEntries.map(e => e.date), 4) + ').');
       } else {
-        out.push('Панические эпизоды отмечены в ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') + '.');
+        out.push('Панические эпизоды отмечены в ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') +
+          ' (' + dayList(panicEntries.map(e => e.date), 4) + ').');
       }
     }
 
     if (a.goodDays >= 1) {
       const goodDates = new Set(a.goodMoments.map(g => g.date));
-      const withGood = U.avg(a.filled.filter(e => goodDates.has(e.date)).map(e => e.mood).filter(isNum));
-      const withoutGood = U.avg(a.filled.filter(e => !goodDates.has(e.date)).map(e => e.mood).filter(isNum));
-      if (withGood != null && withoutGood != null && Math.abs(withGood - withoutGood) >= 0.8) {
+      const withGoodRows = a.filled.filter(e => goodDates.has(e.date) && isNum(e.mood));
+      const withoutGoodRows = a.filled.filter(e => !goodDates.has(e.date) && isNum(e.mood));
+      const withGood = U.avg(withGoodRows.map(e => e.mood));
+      const withoutGood = U.avg(withoutGoodRows.map(e => e.mood));
+      if (enoughMood && withGoodRows.length >= MIN_GROUP_DAYS && withoutGoodRows.length >= MIN_GROUP_DAYS &&
+          withGood != null && withoutGood != null && Math.abs(withGood - withoutGood) >= 0.8) {
         out.push('В дни с хорошими моментами настроение в среднем ' + U.num(withGood) + '/10, а в дни без них — ' +
-          U.num(withoutGood) + '/10. Это может быть связано с тем, что в плохие дни труднее замечать хорошее, и наоборот.');
+          U.num(withoutGood) + '/10 (дней: ' + withGoodRows.length + ' и ' + withoutGoodRows.length + '). ' +
+          'Это может быть связано с тем, что в плохие дни труднее замечать хорошее, и наоборот.');
       }
     }
 
@@ -813,19 +1065,42 @@
     return out;
   }
 
-  /** Вопросы к врачу: твои собственные + сгенерированные из данных. */
+  /** Тема вопроса для смыслового дубля: «тревога» в дневнике и высокая тревога — один вопрос. */
+  function sideEffectTopic(term) {
+    if (/^(тревога|тревожные мысли|беспокойство)$/.test(term)) return 'anxiety';
+    if (/^(паника|внутренняя дрожь)$/.test(term)) return 'panic';
+    if (/^(бессонница|ранние пробуждения|бессонница утром|неспокойный сон|сонливость)$/.test(term)) return 'sleep';
+    if (/^(кошмарные сны)$/.test(term)) return 'nightmares';
+    if (/^(раздражительность|агрессивность|приступы гнева)$/.test(term)) return 'irritability';
+    for (const tiers of TERM_OVERLAP_GROUPS) {
+      if (tiers.some(tier => tier.includes(term))) return 'term:' + tiers[tiers.length - 1][0];
+    }
+    return 'term:' + term;
+  }
+
+  /** Вопросы к врачу: свои + сгенерированные из данных (не больше MAX_AUTO_QUESTIONS, без смысловых дублей). */
   function buildQuestions(a) {
     const out = [];
     const seen = new Set();
+    const topics = new Set();
     const hidden = new Set(getLearning().hiddenQuestions.map(q => q.key));
-    const push = (text, auto, urgent) => {
+    let autoCount = 0;
+    const push = (text, auto, urgent, topic) => {
       const key = text.toLowerCase().replace(/[^а-яёa-z0-9]/gi, '');
       if (seen.has(key)) return;
-      if (auto && !urgent && hidden.has(key)) return;
+      if (auto && !urgent) {
+        if (hidden.has(key)) return;
+        if (topic && topics.has(topic)) return;
+        if (autoCount >= MAX_AUTO_QUESTIONS) return;
+      }
       seen.add(key);
       const q = { text, auto: !!auto };
       if (urgent) q.urgent = true;
       out.push(q);
+      if (auto && !urgent) {
+        autoCount++;
+        if (topic) topics.add(topic);
+      }
     };
 
     // сначала свои вопросы — они важнее
@@ -873,70 +1148,74 @@
     }
 
     if (a.n < 3) {
-      push('Заполнено мало дней — для выводов стоит вести дневник регулярнее.', true);
+      push('Заполнено мало дней — для выводов стоит вести дневник регулярнее.', true, false, 'few-days');
       return out;
     }
 
+    // Авто-вопросы идут по важности; лишние отсекаются лимитом.
     if (a.mood.avg != null && a.mood.avg <= 4.5) {
       push('Настроение в среднем ' + U.num(a.mood.avg) + '/10 за ' + a.n + ' ' +
-        U.plural(a.n, 'день', 'дня', 'дней') + '. Это ожидаемо на текущей схеме или стоит что-то менять?', true);
+        U.plural(a.n, 'день', 'дня', 'дней') + '. Это ожидаемо на текущей схеме или стоит что-то менять?', true, false, 'mood-low');
     }
     if (a.lowMoodStreak >= 3) {
       push('Настроение было 4/10 или ниже ' + a.lowMoodStreak + ' ' + U.plural(a.lowMoodStreak, 'день', 'дня', 'дней') +
-        ' подряд. Это нормально для текущего лечения или повод для коррекции?', true);
+        ' подряд. Это нормально для текущего лечения или повод для коррекции?', true, false, 'mood-low');
     }
     if (a.mood.trend != null && a.mood.trend <= -1) {
       push('Настроение снижается: в начале периода ~' + U.num(a.mood.first) + '/10, к концу ~' + U.num(a.mood.second) +
-        '/10. С чем это может быть связано?', true);
+        '/10' + (a.mood.trendN ? ' (записей: ' + a.mood.trendN[0] + ' и ' + a.mood.trendN[1] + ')' : '') +
+        '. С чем это может быть связано?', true, false, 'mood-trend');
     }
     if (a.anxiety.avg != null && a.anxiety.avg >= 6) {
+      const maxAnx = a.entries.filter(e => isNum(e.anxiety))
+        .sort((x, y) => y.anxiety - x.anxiety || x.date.localeCompare(y.date))[0];
       push('Тревога в среднем ' + U.num(a.anxiety.avg) + '/10 (максимум ' + U.num(a.anxiety.max, 0) +
-        '). Что можно добавить помимо текущей терапии?', true);
+        (maxAnx ? ', ' + dayLabel(maxAnx.date) : '') + '). Что можно добавить помимо текущей терапии?', true, false, 'anxiety');
     }
     if (a.sleep.avg != null && a.sleep.avg < 6.5) {
+      const short = a.entries.filter(e => isNum(sleepHoursOf(e)))
+        .sort((x, y) => sleepHoursOf(x) - sleepHoursOf(y) || x.date.localeCompare(y.date))[0];
       push('Сон в среднем ' + U.num(a.sleep.avg) + ' ч' +
         (a.sleep.awakenings != null ? ', ' + U.num(a.sleep.awakenings) + ' пробуждения за ночь' : '') +
-        '. Это часть состояния или побочный эффект?', true);
+        (short ? ', минимум ' + U.num(sleepHoursOf(short)) + ' ч (' + dayLabel(short.date) + ')' : '') +
+        '. Это часть состояния или побочный эффект?', true, false, 'sleep');
+    }
+    if (a.panicDays >= 1) {
+      push('Панические эпизоды: ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') +
+        ' за период. Что делать в момент приступа?', true, false, 'panic');
     }
 
     const se = a.sideEffects.filter(s => s.count >= 2 && !URGENT_TERMS.has(s.term)).slice(0, 3);
     for (const s of se) {
+      const topic = sideEffectTopic(s.term);
       if (s.medLink) {
         const ml = s.medLink;
         push('Замечаю «' + s.term + '» в дни приёма «' + ml.med + '» (' + ml.onWith + ' из ' + ml.totalOn +
           ' дней' + (ml.offWith === 0 ? ', без него — ни разу' : ', без него — ' + ml.offWith + ' из ' + ml.totalOff) +
-          '). Может ли это быть побочным эффектом?', true);
+          '). Может ли это быть побочным эффектом?', true, false, topic);
       } else {
-        push('Замечаю «' + s.term + '» (' + s.count + ' ' + U.plural(s.count, 'день', 'дня', 'дней') + ').' +
-          ' С чем это может быть связано?', true);
+        push('Замечаю «' + s.term + '» (' + s.count + ' ' + U.plural(s.count, 'день', 'дня', 'дней') +
+          (s.dates && s.dates.length ? '; ' + dayList(s.dates, 4) : '') + ').' +
+          ' С чем это может быть связано?', true, false, topic);
       }
     }
 
     if (a.meds.length) {
       const m = a.meds[0];
       if (m.days < a.n - 2) {
-        push('Принимаю «' + m.name + '» не каждый день (' + m.days + ' из ' + a.n + '). Как правильно поступать при пропуске?', true);
-      }
-      const eff = m.effects || {};
-      if ((eff['побочка'] || 0) >= 2) {
-        push('После «' + m.name + '» ' + eff['побочка'] + ' ' + U.plural(eff['побочка'], 'раз', 'раза', 'раз') +
-          ' отмечал побочные эффекты. Нужно ли менять дозу или время приёма?', true);
+        push('Принимаю «' + m.name + '» не каждый день (' + m.days + ' из ' + a.n + '). Как правильно поступать при пропуске?', true, false, 'med:' + m.name);
       }
     }
 
-    if (a.panicDays >= 1) {
-      push('Панические эпизоды: ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') +
-        ' за период. Что делать в момент приступа?', true);
-    }
     if (a.dreams.nightmares >= 2) {
       push('Часто снятся тревожные сны (' + a.dreams.nightmares + ' ' +
-        U.plural(a.dreams.nightmares, 'раз', 'раза', 'раз') + '). Может ли это быть связано с лекарствами?', true);
+        U.plural(a.dreams.nightmares, 'раз', 'раза', 'раз') + '). Может ли это быть связано с лекарствами?', true, false, 'nightmares');
     }
     if (a.irritability != null && a.irritability >= 6) {
-      push('Раздражительность в среднем ' + U.num(a.irritability) + '/10. Это может быть частью состояния или побочкой?', true);
+      push('Раздражительность в среднем ' + U.num(a.irritability) + '/10. Это может быть частью состояния или побочкой?', true, false, 'irritability');
     }
     if (a.sleep.quality != null && a.sleep.quality <= 2.5) {
-      push('Качество сна в среднем ' + U.num(a.sleep.quality) + '/5. Что можно сделать, чтобы сон стал глубже?', true);
+      push('Качество сна в среднем ' + U.num(a.sleep.quality) + '/5. Что можно сделать, чтобы сон стал глубже?', true, false, 'sleep');
     }
 
     return out;
