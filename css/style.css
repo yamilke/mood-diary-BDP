@@ -316,7 +316,6 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 .chip-add-box .row-line { margin-top: 0; }
 .chip-add-box .btn { flex: none; padding: 10px 14px; }
 .guide-hint { margin: 8px 0 4px; }
-.tag-sum-group:last-child .term-cloud { margin-bottom: 0; }
 
 /* ===== Настройка списка тем в чипах ===== */
 .sym-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 0; }

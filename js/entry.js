@@ -278,7 +278,8 @@
         chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
         chipAddHtml('moodTags') +
         '<p class="hint guide-hint">Мягкие вопросы: что случилось? что ты почувствовал(а)? что помогло бы?</p>' +
-        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2),
+        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2) +
+        '<p class="hint">Этот текст появится в «Анализе» и в отчёте рядом с выбранными темами.</p>',
         false) +
 
       section('sleep', 'Сон', sleepPreview,

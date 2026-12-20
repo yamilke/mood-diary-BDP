@@ -79,19 +79,8 @@
     ).join('') + '</ul>';
   }
 
-  function tagSummaryText(list) {
-    return (list || []).slice(0, 8).map(t => t.label + ' (' + t.days + ')').join(', ');
-  }
-
-  function tagsSummaryHtml(tags) {
-    const list = (tags && tags.mood) || [];
-    if (!list.length) return '';
-    return '<div class="tag-sum-group"><div class="q-sub">Настроение и что повлияло</div><div class="term-cloud">' +
-      list.slice(0, 12).map(t => '<span class="term">' + U.esc(t.label) + ' <b>' + t.days + '</b></span>').join('') +
-      '</div></div>';
-  }
-
-  function complaintsHtml(list, freeNotes) {
+  /** Темы с пояснениями (жалобы или настроение) + свободные записи без темы. */
+  function taggedNotesHtml(list, freeNotes) {
     const rows = (list || []).map(c =>
       '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">' + U.esc(c.label) + '</span>' +
       '<span class="learn-meta">' + c.days + ' ' + U.plural(c.days, 'день', 'дня', 'дней') + '</span></div>' +
@@ -104,7 +93,12 @@
         '<ul class="complaint-notes">' + freeNotes.map(n =>
           '<li><span class="good-date">' + U.fmtDateShort(n.date) + '</span> ' + U.esc(n.text) + '</li>').join('') + '</ul></div>'
       : '';
+    if (!rows && !free) return '';
     return '<div class="complaint-list">' + rows + free + '</div>';
+  }
+
+  function complaintsHtml(list, freeNotes) {
+    return taggedNotesHtml(list, freeNotes);
   }
 
   function psychoticMeta(p) {
@@ -239,11 +233,13 @@
         '<p class="hint">Это твои темы и пояснения из записей дня; число — сколько дней встречалась тема.</p></div></details>';
     }
 
-    if (a.tags && a.tags.mood && a.tags.mood.length) {
+    const moodTagsList = (a.tags && a.tags.mood) || [];
+    const moodNotesList = a.moodNotes || [];
+    if (moodTagsList.length || moodNotesList.length) {
       html += '<details class="card"><summary><span class="card-title">Настроение: что влияло</span>' +
-        '<span class="card-preview">' + a.tags.mood.length + '</span></summary>' +
-        '<div class="card-body">' + tagsSummaryHtml(a.tags) +
-        '<p class="hint">Это заголовки, которые ты отмечал(а) в записях дня; число — сколько дней. Алгоритм учитывает их сразу.</p></div></details>';
+        '<span class="card-preview">' + (moodTagsList.length + moodNotesList.length) + '</span></summary>' +
+        '<div class="card-body">' + taggedNotesHtml(moodTagsList, moodNotesList) +
+        '<p class="hint">Темы и твои пояснения из записей дня; число — сколько дней встречалась тема.</p></div></details>';
     }
 
     if (a.goodMoments.length) {
@@ -393,13 +389,16 @@
     if (a.dreams.remembered) sleepBits.push('сны помнит ' + a.dreams.remembered + ' ' + U.plural(a.dreams.remembered, 'раз', 'раза', 'раз'));
     if (a.dreams.nightmares) sleepBits.push('тревожных снов ' + a.dreams.nightmares);
 
-    if (a.mood.n) {
+    const moodDetails = taggedNotesHtml((a.tags && a.tags.mood) || [], a.moodNotes || []);
+    if (a.mood.n || moodDetails) {
       html += '<div class="rep-block"><h2>Настроение</h2>' +
-        chart(daySeries(a, e => e.mood), { min: 0, max: 10, tone: moodTone }) +
-        '<p class="rep-note">Среднее ' + U.num(a.mood.avg) + '/10, минимум ' + U.num(a.mood.min, 0) +
-        ', максимум ' + U.num(a.mood.max, 0) + '.' +
-        (a.mood.trend != null ? ' Динамика: ' + (a.mood.trend > 0 ? '+' : '') + U.num(a.mood.trend) + ' за период.' : '') + '</p>' +
-        (a.tags && a.tags.mood.length ? '<p class="rep-note">Что влияло: ' + U.esc(tagSummaryText(a.tags.mood)) + '.</p>' : '') +
+        (a.mood.n
+          ? chart(daySeries(a, e => e.mood), { min: 0, max: 10, tone: moodTone }) +
+            '<p class="rep-note">Среднее ' + U.num(a.mood.avg) + '/10, минимум ' + U.num(a.mood.min, 0) +
+            ', максимум ' + U.num(a.mood.max, 0) + '.' +
+            (a.mood.trend != null ? ' Динамика: ' + (a.mood.trend > 0 ? '+' : '') + U.num(a.mood.trend) + ' за период.' : '') + '</p>'
+          : '') +
+        (moodDetails ? (a.mood.n ? '<p class="rep-note">Что влияло на настроение:</p>' : '') + moodDetails : '') +
         '</div>';
     }
     if (a.anxiety.n) {
@@ -480,7 +479,14 @@
     }
     L.push('Настроение: ' + (a.mood.avg != null ? U.num(a.mood.avg) + '/10 (мин ' + U.num(a.mood.min, 0) + ', макс ' + U.num(a.mood.max, 0) + ')' : '—'));
     L.push('Тревога: ' + (a.anxiety.avg != null ? U.num(a.anxiety.avg) + '/10 (макс ' + U.num(a.anxiety.max, 0) + ')' : '—') + ', панических эпизодов: ' + a.panicDays);
-    if (a.tags && a.tags.mood.length) L.push('Что влияло на настроение: ' + tagSummaryText(a.tags.mood));
+    if ((a.tags && a.tags.mood.length) || (a.moodNotes && a.moodNotes.length)) {
+      L.push('ЧТО ВЛИЯЛО НА НАСТРОЕНИЕ:');
+      for (const t of (a.tags ? a.tags.mood : [])) {
+        L.push('— ' + t.label + ' (' + t.days + ' дн.)' + (t.notes && t.notes.length ? ': ' + t.notes.join('; ') : ''));
+      }
+      for (const n of (a.moodNotes || [])) L.push('— ' + U.fmtDateShort(n.date) + ' (без темы): ' + n.text);
+      L.push('');
+    }
     L.push('Сон: ' + (a.sleep.avg != null ? 'в среднем ' + U.num(a.sleep.avg) + ' ч' : '—') +
       (a.sleep.awakenings != null ? ', пробуждений ' + U.num(a.sleep.awakenings) : '') +
       (a.sleep.quality != null ? ', качество ' + U.num(a.sleep.quality) + '/5' : ''));

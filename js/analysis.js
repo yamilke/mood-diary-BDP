@@ -51,8 +51,8 @@
     };
   }
 
-  /** Сводка по выбранным заголовкам чипов: сколько дней встречался каждый. */
-  function summarizeTags(entries, getter, hiddenList) {
+  /** Сводка по выбранным заголовкам чипов: сколько дней встречался каждый и какие пояснения к нему писали. */
+  function summarizeTags(entries, getter, hiddenList, noteGetter) {
     const hidden = new Set(Array.isArray(hiddenList) ? hiddenList.map(x => norm(x).trim()).filter(Boolean) : []);
     const map = new Map();
     for (const e of entries) {
@@ -62,9 +62,17 @@
         if (!label) continue;
         const key = norm(label).trim();
         if (!key || hidden.has(key)) continue;
-        if (!map.has(key)) map.set(key, { label, days: 0, dates: [] });
+        if (!map.has(key)) map.set(key, { label, days: 0, dates: [], notes: [] });
         const rec = map.get(key);
-        if (!seen.has(key)) { rec.days++; rec.dates.push(e.date); seen.add(key); }
+        if (!seen.has(key)) {
+          rec.days++;
+          rec.dates.push(e.date);
+          seen.add(key);
+          if (noteGetter) {
+            const note = String(noteGetter(e) || '').trim();
+            if (note && !rec.notes.some(n => norm(n) === norm(note))) rec.notes.push(note);
+          }
+        }
       }
     }
     return Array.from(map.values()).sort((x, y) => y.days - x.days || x.label.localeCompare(y.label));
@@ -525,8 +533,15 @@
     const complaints = complaintSummary.list;
     const complaintNotes = complaintSummary.freeNotes;
     const tags = {
-      mood: summarizeTags(entries, e => e.moodTags, hiddenTags.moodTags)
+      mood: summarizeTags(entries, e => e.moodTags, hiddenTags.moodTags, e => e.moodWhy)
     };
+    // свободные пояснения о настроении в дни без выбранных тем
+    const moodNotes = [];
+    for (const e of entries) {
+      const hasTags = (e.moodTags || []).some(x => String(x || '').trim());
+      const note = String(e.moodWhy || '').trim();
+      if (!hasTags && note) moodNotes.push({ date: e.date, text: note });
+    }
 
     const psychoticList = [];
     for (const e of entries) {
@@ -607,6 +622,7 @@
       complaints,
       complaintNotes,
       tags,
+      moodNotes,
       triads,
       userQuestions,
       diaryQuestions: extractDiaryQuestions(entries),
