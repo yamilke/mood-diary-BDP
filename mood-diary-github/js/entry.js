@@ -1,0 +1,806 @@
+/* Экран записи дня. Форма с автосохранением. */
+(function () {
+  'use strict';
+  const D = (window.D = window.D || {});
+  const U = D.util;
+  const S = () => D.store;
+
+  const sliderDefs = {
+    mood: { min: 0, max: 10, step: 1, label: 'Настроение' },
+    anxiety: { min: 0, max: 10, step: 1, label: 'Тревога' },
+    energy: { min: 1, max: 10, step: 1, label: 'Энергия' },
+    irritability: { min: 1, max: 10, step: 1, label: 'Раздражительность' },
+    'sleep.hours': { min: 0, max: 14, step: 0.25, label: 'Сколько часов сна' },
+    'sleep.quality': { min: 1, max: 5, step: 1, label: 'Качество сна' },
+    'sleep.awakenings': { min: 0, max: 10, step: 1, label: 'Пробуждений за ночь' }
+  };
+
+  /** Оценки, которые удобно ставить кнопками-цифрами (0–10). */
+  const quickScales = ['mood', 'anxiety', 'energy', 'irritability'];
+
+  function getPath(obj, path) {
+    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  }
+  function setPath(obj, path, val) {
+    const keys = path.split('.');
+    let o = obj;
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (typeof o[keys[i]] !== 'object' || o[keys[i]] === null) o[keys[i]] = {};
+      o = o[keys[i]];
+    }
+    o[keys[keys.length - 1]] = val;
+  }
+
+  function sliderHtml(path, value) {
+    const def = sliderDefs[path];
+    const empty = value == null || value === '';
+    const pos = empty ? Math.round((def.min + def.max) / 2) : value;
+    const pct = U.clamp((pos - def.min) / (def.max - def.min), 0, 1) * 100;
+    let quick = '';
+    if (quickScales.includes(path)) {
+      const nums = [];
+      for (let i = def.min; i <= def.max; i++) {
+        const on = !empty && Number(value) === i;
+        nums.push('<button type="button" class="qscore' + (on ? ' is-on' : '') + '" data-quick-val="' + i +
+          '" aria-label="' + U.esc(def.label) + ': ' + i + '" aria-pressed="' + on + '">' + i + '</button>');
+      }
+      quick = '<div class="quick-scores" data-quick="' + path + '">' + nums.join('') + '</div>';
+    }
+    return '' +
+      '<div class="slider" data-slider="' + path + '">' +
+      '<div class="slider-top">' +
+      '<span class="slider-label">' + U.esc(def.label) + '</span>' +
+      '<span class="slider-val' + (empty ? ' is-empty' : '') + '" data-val>' + (empty ? '—' : U.num(pos, def.step < 1 ? 1 : 0)) + '</span>' +
+      '</div>' +
+      '<input type="range" min="' + def.min + '" max="' + def.max + '" step="' + def.step + '" value="' + pos + '" ' +
+      'style="--pct:' + pct.toFixed(1) + '%" ' +
+      'data-field="' + path + '" class="' + (empty ? 'is-empty' : '') + '" aria-label="' + U.esc(def.label) + '">' +
+      '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>' +
+      quick +
+      '</div>';
+  }
+
+  function chipGroup(group, options, selected, opts) {
+    opts = opts || {};
+    const sel = new Set(selected || []);
+    const limit = opts.limit || 0;
+    let extra = 0;
+    const body = options.map((o, i) => {
+      const val = typeof o === 'string' ? o : o.value;
+      const label = typeof o === 'string' ? o : o.label;
+      const on = sel.has(val);
+      const isExtra = limit > 0 && i >= limit && !on;
+      if (isExtra) extra++;
+      return '<button type="button" class="chip' + (on ? ' is-on' : '') + (isExtra ? ' is-extra' : '') +
+        '" data-chip="' + group + '" data-val="' + U.esc(val) + '" aria-pressed="' + on + '">' +
+        U.esc(label) + '</button>';
+    }).join('');
+    const more = extra
+      ? '<button type="button" class="chip chip-more" data-chips-more data-more-label="ещё ' + extra + '">ещё ' + extra + '</button>'
+      : '';
+    return '<div class="chips' + (opts.small ? ' chips-sm' : '') + '" data-chip-group="' + group + '"' +
+      (opts.single ? ' data-single="1"' : '') + (opts.attr || '') + '>' + body + more + '</div>';
+  }
+
+  function section(id, title, preview, body, open) {
+    return '<details class="card" data-section="' + id + '"' + (open ? ' open' : '') + '>' +
+      '<summary><span class="card-title">' + title + '</span>' +
+      '<span class="card-preview" data-preview="' + id + '">' + U.esc(preview || '') + '</span>' +
+      '</summary>' +
+      '<div class="card-body">' + body + '</div>' +
+      '</details>';
+  }
+
+  function textarea(field, value, placeholder, rows) {
+    return '<textarea class="inp ta" data-field="' + field + '" rows="' + (rows || 3) + '" placeholder="' +
+      U.esc(placeholder || '') + '">' + U.esc(value || '') + '</textarea>';
+  }
+
+  function medRowHtml(m) {
+    m = m || { id: U.uid(), name: '', dose: '', time: '', effect: '' };
+    return '<div class="row-card" data-row="med" data-id="' + U.esc(m.id) + '">' +
+      '<div class="row-line">' +
+      '<input class="inp" data-mfield="name" list="medList" placeholder="Препарат" value="' + U.esc(m.name) + '">' +
+      '<button type="button" class="row-del" data-del-row aria-label="Удалить">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
+      '</div>' +
+      '<div class="row-line">' +
+      '<input class="inp" data-mfield="dose" placeholder="Доза (мг)" value="' + U.esc(m.dose) + '">' +
+      '<input class="inp" data-mfield="time" placeholder="Во сколько" value="' + U.esc(m.time) + '">' +
+      '</div>' +
+      '</div>';
+  }
+
+  function textRowHtml(list, value, placeholder) {
+    return '<div class="row-line" data-row="' + list + '">' +
+      '<input class="inp" data-lfield="' + list + '" placeholder="' + U.esc(placeholder) + '" value="' + U.esc(value) + '">' +
+      '<button type="button" class="row-del" data-del-row aria-label="Удалить">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
+      '</div>';
+  }
+
+  function goodRowHtml(value, starred) {
+    return '<div class="row-line good-row" data-row="good">' +
+      '<button type="button" class="good-star' + (starred ? ' is-on' : '') + '" data-star-good aria-pressed="' + (starred ? 'true' : 'false') + '" aria-label="Выделить хороший момент">★</button>' +
+      '<input class="inp" data-lfield="good" placeholder="Что хорошего было?" value="' + U.esc(value || '') + '">' +
+      '<button type="button" class="row-del" data-del-row aria-label="Удалить">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
+      '</div>';
+  }
+
+  /* ---------- жалобы: единая группа тем и пояснения к ним ---------- */
+
+  function complaintNotesFromDom(container) {
+    const map = {};
+    container.querySelectorAll('[data-complaint-note]').forEach(inp => {
+      const label = inp.getAttribute('data-complaint-note');
+      const val = inp.value.trim();
+      if (label && val) map[label] = val;
+    });
+    return map;
+  }
+
+  function complaintNotesHtml(labels, details) {
+    if (!labels || !labels.length) return '';
+    return '<div class="q">Что именно? Коротко своими словами</div>' + labels.map(label => {
+      const val = details && details[label] ? details[label] : '';
+      return '<label class="complaint-note"><span>' + U.esc(label) + '</span>' +
+        '<input class="inp" data-complaint-note="' + U.esc(label) + '" placeholder="Например: их мало, не хватает" value="' + U.esc(val) + '"></label>';
+    }).join('');
+  }
+
+  function refreshComplaintNotes(container, selected) {
+    const host = container.querySelector('[data-complaint-notes]');
+    if (!host) return;
+    const old = complaintNotesFromDom(container);
+    host.innerHTML = complaintNotesHtml(selected || [], old);
+  }
+
+  const TAG_GROUPS = {
+    moodTags: { defaults: () => D.data.moodTags, limit: 8, placeholder: 'Например: семья' },
+    complaints: { defaults: () => D.data.complaintTags, limit: 10, placeholder: 'Например: не хватает денег' }
+  };
+
+  function customTagsFor(group) {
+    const learn = S().learning();
+    const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
+    return Array.isArray(ct[group]) ? ct[group] : [];
+  }
+
+  function hiddenTagsFor(group) {
+    const learn = S().learning();
+    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    return Array.isArray(ht[group]) ? ht[group] : [];
+  }
+
+  function ensureTagContainers() {
+    const learn = S().learning();
+    if (!learn.customTags || typeof learn.customTags !== 'object' || Array.isArray(learn.customTags)) {
+      learn.customTags = { moodTags: [], complaints: [] };
+    }
+    if (!learn.hiddenTags || typeof learn.hiddenTags !== 'object' || Array.isArray(learn.hiddenTags)) {
+      learn.hiddenTags = { moodTags: [], complaints: [] };
+    }
+    for (const g of Object.keys(TAG_GROUPS)) {
+      if (!Array.isArray(learn.customTags[g])) learn.customTags[g] = [];
+      if (!Array.isArray(learn.hiddenTags[g])) learn.hiddenTags[g] = [];
+    }
+    return learn;
+  }
+
+  function tagOptionsWith(group, selected) {
+    const meta = TAG_GROUPS[group];
+    const hidden = new Set(hiddenTagsFor(group).map(x => String(x).toLowerCase()));
+    const out = [];
+    const seen = new Set();
+    const add = x => {
+      const t = String(x || '').trim();
+      const key = t.toLowerCase();
+      if (!t || seen.has(key)) return;
+      seen.add(key);
+      out.push(t);
+    };
+    (meta.defaults() || []).forEach(x => { if (!hidden.has(String(x).toLowerCase())) add(x); });
+    customTagsFor(group).forEach(x => { if (!hidden.has(String(x).toLowerCase())) add(x); });
+    (selected || []).forEach(add);
+    return out;
+  }
+
+  function tagEditorHtml(group) {
+    const options = tagOptionsWith(group, []);
+    const hidden = hiddenTagsFor(group);
+    const rows = options.map(label =>
+      '<div class="sym-editor-row"><span>' + U.esc(label) + '</span>' +
+      '<button type="button" class="mini-btn" data-tag-remove="' + U.esc(label) + '" data-tag-group="' + group + '">убрать</button></div>'
+    ).join('');
+    return '<p class="hint">Убери лишние заголовки или добавь свои — список сохранится на телефоне.</p>' +
+      '<div class="sym-editor-list">' + (rows || '<p class="hint">Список пуст — добавь свой вариант.</p>') + '</div>' +
+      (hidden.length ? '<button type="button" class="mini-btn" data-tag-reset="' + group + '">Вернуть стандартные</button>' : '');
+  }
+
+  function chipAddHtml(group) {
+    const meta = TAG_GROUPS[group];
+    return '<div class="chip-add no-print">' +
+      '<div class="sym-actions">' +
+      '<button type="button" class="mini-btn" data-chip-add-toggle="' + group + '">+ Свой вариант</button>' +
+      '<button type="button" class="mini-btn" data-tag-edit-toggle="' + group + '">Настроить</button>' +
+      '</div>' +
+      '<div class="chip-add-box" data-chip-add-box="' + group + '" hidden>' +
+      '<div class="row-line"><input class="inp" data-chip-new="' + group + '" placeholder="' + U.esc(meta.placeholder) + '">' +
+      '<button type="button" class="btn primary" data-chip-add-save="' + group + '">Добавить</button></div></div>' +
+      '<div class="sym-editor tag-editor" data-tag-editor="' + group + '" hidden>' + tagEditorHtml(group) + '</div>' +
+      '</div>';
+  }
+
+  function refreshTagGroup(container, group, selected) {
+    const meta = TAG_GROUPS[group];
+    const old = container.querySelector('[data-chip-group="' + group + '"]');
+    if (!old) return;
+    const oldNotes = group === 'complaints' ? complaintNotesFromDom(container) : null;
+    const opts = tagOptionsWith(group, selected);
+    old.outerHTML = chipGroup(group, opts, selected || [], { limit: meta.limit });
+    const ed = container.querySelector('[data-tag-editor="' + group + '"]');
+    if (ed) ed.innerHTML = tagEditorHtml(group);
+    if (group === 'complaints') {
+      const host = container.querySelector('[data-complaint-notes]');
+      if (host) host.innerHTML = complaintNotesHtml(selected || [], oldNotes);
+    }
+  }
+
+  /* ---------- рендер ---------- */
+
+  function render(container, date, signal) {
+    const e = S().entry(date);
+    const isToday = date === U.todayISO();
+    const prev = U.addDays(date, -1);
+    const next = U.addDays(date, 1);
+    const canNext = next <= U.todayISO();
+
+    const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+    const moodPreview = [e.moodTags.slice(0, 2).join(', '), trim(e.moodWhy, 30)].filter(Boolean).join(' · ');
+    const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
+    const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : '',
+      e.psychotic ? 'психотические симптомы' : ''].filter(Boolean).join(' · ');
+    const sleepPreview = e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' : '';
+    const medPreview = e.meds.length ? e.meds.map(m => m.name).filter(Boolean).join(', ') : '';
+    const goodPreview = e.good.filter(Boolean).length
+      ? (e.goodStarred && e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim(e.good.filter(Boolean)[0], 26)
+      : '';
+    const qPreview = e.questions.filter(Boolean).length ? e.questions.filter(Boolean).length + ' шт.' : '';
+
+    const entryCount = Object.keys(S().state.entries || {}).length;
+    const showIntro = isToday && !S().settings().introDone && entryCount < 3;
+
+    const html = '' +
+      (showIntro
+        ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
+          '<div class="card-body"><ul class="intro-list">' +
+          '<li>Оцени настроение и тревогу от 0 до 10 — нажми цифру или подвинь ползунок.</li>' +
+          '<li>Ниже раскрывай разделы и отмечай, что было. Обязательных полей нет.</li>' +
+          '<li>Всё сохраняется само на этом телефоне. Отчёт для врача — во вкладке «Отчёт».</li>' +
+          '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
+        : '') +
+
+      '<div class="daynav">' +
+      '<button type="button" class="nav-btn" data-goto="#/entry/' + prev + '" aria-label="Предыдущий день">‹</button>' +
+      '<div class="daynav-center">' +
+      '<div class="daynav-date">' + U.fmtDate(date) + '</div>' +
+      '<div class="daynav-sub">' + U.weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + U.humanDay(date)) + '</div>' +
+      '</div>' +
+      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/entry/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
+      '</div>' +
+
+      '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +
+
+      '<div class="card card-static">' +
+      '<div class="card-head"><span class="card-title">Как ты сегодня?</span>' +
+      '<span class="card-preview savestate" data-savestate>автосохранение</span></div>' +
+      '<div class="card-body">' +
+      sliderHtml('mood', e.mood) +
+      sliderHtml('anxiety', e.anxiety) +
+      '<p class="hint auto-hint">Нажми цифру или подвинь ползунок — оценка сохранится сама.</p>' +
+      '</div></div>' +
+
+      section('mood', 'Настроение и что повлияло', moodPreview,
+        chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
+        chipAddHtml('moodTags') +
+        '<p class="hint guide-hint">Мягкие вопросы: что случилось? что ты почувствовал(а)? что помогло бы?</p>' +
+        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2) +
+        '<p class="hint">Этот текст появится в «Анализе» и в отчёте рядом с выбранными темами.</p>',
+        false) +
+
+      section('sleep', 'Сон', sleepPreview,
+        sliderHtml('sleep.hours', e.sleep.hours) +
+        '<div class="row-line">' +
+        '<label class="field"><span>Лёг</span><input class="inp" data-field="sleep.bed" placeholder="23:30" inputmode="numeric" value="' + U.esc(e.sleep.bed) + '"></label>' +
+        '<label class="field"><span>Встал</span><input class="inp" data-field="sleep.wake" placeholder="07:00" inputmode="numeric" value="' + U.esc(e.sleep.wake) + '"></label>' +
+        '</div>' +
+        '<div class="sleep-calc" data-sleep-calc></div>' +
+        sliderHtml('sleep.awakenings', e.sleep.awakenings) +
+        sliderHtml('sleep.quality', e.sleep.quality) +
+        '<div class="q">Помнишь сон?</div>' +
+        chipGroup('sleep.remember', D.data.dreamMemory, e.sleep.remember ? [e.sleep.remember] : [], { single: true, small: true }) +
+        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3),
+        false) +
+
+      section('diary', 'Свободный дневник', '',
+        '<p class="hint">Пиши как есть, без правил. Приложение ищет в тексте упоминания побочек и состояний и предлагает вопросы врачу.</p>' +
+        textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 8),
+        false) +
+
+      section('meds', 'Лекарства', medPreview,
+        '<div data-list="meds">' + (e.meds.length ? e.meds.map(medRowHtml).join('') : '') + '</div>' +
+        '<button type="button" class="add-btn" data-add="meds">+ Добавить приём</button>',
+        false) +
+
+      section('complaints', 'Жалобы', complaintsPreview,
+        '<p class="hint">Отметь, что беспокоит, и коротко допиши, что именно. Алгоритм учитывает выбранные темы и слова из пояснений.</p>' +
+        chipGroup('complaints', tagOptionsWith('complaints', e.complaints), e.complaints, { limit: 10 }) +
+        chipAddHtml('complaints') +
+        '<div class="complaint-followups" data-complaint-notes>' + complaintNotesHtml(e.complaints, e.complaintDetails) + '</div>' +
+        '<div class="q">Опиши своими словами</div>' +
+        textarea('anxietyWhy', e.anxietyWhy, 'Например: денег мало, не хватает до зарплаты', 3),
+        false) +
+
+      section('good', 'Хорошие моменты', goodPreview,
+        '<p class="hint">Даже мелочи: прогулка, вкусная еда, разговор, что-то получилось. Нажми ★ у особенно важного — оно попадёт в отчёт первым.</p>' +
+        '<div data-list="good">' + (e.good.length
+          ? e.good.map(g => goodRowHtml(g, (e.goodStarred || []).includes(g))).join('') : '') + '</div>' +
+        '<button type="button" class="add-btn" data-add="good">+ Добавить</button>',
+        false) +
+
+      section('questions', 'Вопросы к врачу', qPreview,
+        '<p class="hint">Что спросить на приёме. Автоматические вопросы появятся во вкладке «Анализ».</p>' +
+        '<div data-list="questions">' + (e.questions.length ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
+        '<button type="button" class="add-btn" data-add="questions">+ Добавить вопрос</button>',
+        false) +
+
+      section('extra', 'Дополнительно', extraPreview,
+        sliderHtml('energy', e.energy) +
+        sliderHtml('irritability', e.irritability) +
+        '<div class="q">Аппетит</div>' +
+        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
+        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
+        '<span>Был панический эпизод</span></label>' +
+        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
+        '<label class="checkline"><input type="checkbox" data-field="psychotic"' + (e.psychotic ? ' checked' : '') + '>' +
+        '<span>Были психотические симптомы</span></label>' +
+        '<div class="psychotic-when" data-psychotic-when' + (e.psychotic ? '' : ' hidden') + '>' +
+        '<p class="hint">Голоса, видения, бред, ощущение слежки или воздействия.</p>' +
+        textarea('psychoticNote', e.psychoticNote, 'Когда и что именно? Например: 12 декабря вечером слышал(а) голоса', 2) +
+        '<div class="q">Сколько длилось</div>' +
+        chipGroup('psychoticDuration', D.data.psychoticDurations, e.psychoticDuration ? [e.psychoticDuration] : [], { single: true, small: true }) +
+        '<label class="checkline psychotic-night"><input type="checkbox" data-field="psychoticNight"' + (e.psychoticNight ? ' checked' : '') + '>' +
+        '<span>Было ночью или без сна</span></label>' +
+        '</div>',
+        false);
+
+    container.innerHTML = html;
+    bind(container, date, signal);
+    syncSleepCalc(container);
+    updatePreviews(container, date);
+  }
+
+  /* ---------- сон: часы по времени засыпания и пробуждения ---------- */
+
+  function setRangeUi(el, value) {
+    const def = sliderDefs[el.getAttribute('data-field')];
+    el.value = String(value);
+    el.classList.remove('is-empty');
+    if (!def) return;
+    const pct = U.clamp((value - def.min) / (def.max - def.min), 0, 1) * 100;
+    el.style.setProperty('--pct', pct.toFixed(1) + '%');
+    const wrap = el.closest('[data-slider]');
+    const valEl = wrap && wrap.querySelector('[data-val]');
+    if (valEl) {
+      valEl.textContent = U.num(value, def.step < 1 ? 1 : 0);
+      valEl.classList.remove('is-empty');
+    }
+  }
+
+  function syncSleepCalc(container, force) {
+    const bedEl = container.querySelector('[data-field="sleep.bed"]');
+    const wakeEl = container.querySelector('[data-field="sleep.wake"]');
+    const calc = container.querySelector('[data-sleep-calc]');
+    const bed = bedEl ? bedEl.value : '';
+    const wake = wakeEl ? wakeEl.value : '';
+    const dur = U.sleepDuration(bed, wake);
+    if (calc) {
+      calc.textContent = dur ? 'Спал(а): ' + dur.text : ((bed.trim() || wake.trim()) ? 'Укажи время засыпания и пробуждения — посчитаю часы сна' : '');
+      calc.classList.toggle('is-empty', !dur);
+    }
+    const slider = container.querySelector('input[data-field="sleep.hours"]');
+    if (dur && slider && (force || slider.classList.contains('is-empty'))) setRangeUi(slider, dur.hours);
+    return dur;
+  }
+
+  /* ---------- чтение формы ---------- */
+
+  function collect(container, date) {
+    const e = D.data.blankEntry(date);
+    const cur = S().entry(date);
+
+    container.querySelectorAll('[data-field]').forEach(el => {
+      const path = el.getAttribute('data-field');
+      if (el.type === 'checkbox') setPath(e, path, el.checked);
+      else if (el.type === 'range') {
+        const v = parseFloat(el.value);
+        setPath(e, path, isNaN(v) ? null : v);
+        if (el.classList.contains('is-empty')) setPath(e, path, null);
+      } else {
+        setPath(e, path, el.value);
+      }
+    });
+
+    container.querySelectorAll('[data-chip-group]').forEach(g => {
+      const group = g.getAttribute('data-chip-group');
+      const single = g.hasAttribute('data-single');
+      const vals = Array.from(g.querySelectorAll('.chip.is-on')).map(c => c.getAttribute('data-val'));
+      if (single) setPath(e, group, vals[0] || '');
+      else setPath(e, group, vals);
+    });
+
+    // жалобы: пояснения только для выбранных тем
+    const selectedComplaints = e.complaints || [];
+    const details = {};
+    container.querySelectorAll('[data-complaint-note]').forEach(inp => {
+      const label = inp.getAttribute('data-complaint-note');
+      const val = inp.value.trim();
+      if (label && val && selectedComplaints.includes(label)) details[label] = val;
+    });
+    e.complaintDetails = details;
+
+    // лекарства (старое поле effect сохраняем, если оно уже было в записи)
+    e.meds = Array.from(container.querySelectorAll('[data-row="med"]')).map(row => {
+      const name = row.querySelector('[data-mfield="name"]').value;
+      const dose = row.querySelector('[data-mfield="dose"]').value;
+      const time = row.querySelector('[data-mfield="time"]').value;
+      const id = row.getAttribute('data-id') || U.uid();
+      const prev = (cur.meds || []).find(m => m && m.id === id);
+      return {
+        id, name, dose, time,
+        effect: prev ? (prev.effect || '') : ''
+      };
+    }).filter(m => m.name.trim() || m.dose.trim() || m.time.trim());
+
+    // текстовые списки
+    e.good = [];
+    e.goodStarred = [];
+    container.querySelectorAll('[data-row="good"]').forEach(row => {
+      const inp = row.querySelector('[data-lfield="good"]');
+      const text = inp ? inp.value.trim() : '';
+      if (!text) return;
+      e.good.push(text);
+      const star = row.querySelector('[data-star-good]');
+      if (star && star.classList.contains('is-on') && !e.goodStarred.includes(text)) e.goodStarred.push(text);
+    });
+    e.questions = Array.from(container.querySelectorAll('[data-lfield="questions"]')).map(i => i.value).filter(v => v.trim());
+
+    // сохраняем id/дату создания; триада ведётся на отдельной вкладке
+    if (cur.updatedAt) e.updatedAt = cur.updatedAt;
+    if (cur.triad) e.triad = cur.triad;
+    if (cur.choicePoint) e.choicePoint = cur.choicePoint;
+    // старые мягкие вопросы больше не показываются в форме, но их текст не теряем
+    if (cur.anxietyThoughts) e.anxietyThoughts = cur.anxietyThoughts;
+    if (cur.anxietyHelp) e.anxietyHelp = cur.anxietyHelp;
+    return e;
+  }
+
+  /* ---------- превью и состояние ---------- */
+
+  function updatePreviews(container, date) {
+    const e = collect(container, date);
+    const set = (id, text) => {
+      const el = container.querySelector('[data-preview="' + id + '"]');
+      if (el) el.textContent = text || '';
+    };
+    const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+    set('mood', [e.moodTags.slice(0, 2).join(', '), trim(e.moodWhy, 30)].filter(Boolean).join(' · '));
+    set('complaints', [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · '));
+    set('sleep', e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' +
+      (e.sleep.awakenings != null ? ' · ' + e.sleep.awakenings + ' проб.' : '') : '');
+    set('meds', e.meds.map(m => m.name).filter(Boolean).join(', '));
+    set('good', e.good.length
+      ? (e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim((e.goodStarred[0] || e.good[0]), 26)
+      : '');
+    set('questions', e.questions.length ? e.questions.length + ' ' + U.plural(e.questions.length, 'вопрос', 'вопроса', 'вопросов') : '');
+    set('extra', [
+      e.energy != null ? 'энергия ' + e.energy : '',
+      e.panic ? 'паника' : '',
+      e.psychotic ? 'психотические симптомы' : ''
+    ].filter(Boolean).join(' · '));
+  }
+
+  /* ---------- сохранение ---------- */
+
+  function save(container, date) {
+    const e = collect(container, date);
+    const hasAny = D.analyze.hasContent(e) ||
+      (e.good && e.good.length) || (e.questions && e.questions.length) ||
+      (e.diary && e.diary.trim());
+    if (hasAny) S().setEntry(e);
+    else S().deleteEntry(date);
+    const st = container.querySelector('[data-savestate]');
+    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+  }
+
+  /* ---------- события ---------- */
+
+  function bind(container, date, signal) {
+    const markRange = el => {
+      el.classList.remove('is-empty');
+      const min = parseFloat(el.min), max = parseFloat(el.max), v = parseFloat(el.value);
+      const pct = U.clamp((v - min) / (max - min), 0, 1) * 100;
+      el.style.setProperty('--pct', pct.toFixed(1) + '%');
+      const wrap = el.closest('[data-slider]');
+      const valEl = wrap && wrap.querySelector('[data-val]');
+      if (valEl) {
+        valEl.textContent = U.num(v, parseFloat(el.step) < 1 ? 1 : 0);
+        valEl.classList.remove('is-empty');
+      }
+      markQuick(el);
+    };
+
+    const markQuick = el => {
+      const wrap = el.closest('[data-slider]');
+      if (!wrap) return;
+      const v = el.classList.contains('is-empty') ? null : String(parseFloat(el.value));
+      wrap.querySelectorAll('[data-quick-val]').forEach(b => {
+        const on = v != null && b.getAttribute('data-quick-val') === v;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+
+    const onInput = ev => {
+      const el = ev.target;
+      if (el.matches('[data-chip-new]')) return;
+      if (el.matches('input[type="range"]')) markRange(el);
+      if (el.matches('[data-field="sleep.bed"], [data-field="sleep.wake"]')) syncSleepCalc(container, true);
+      if (el.matches('[data-field="psychotic"]')) {
+        const wrap = container.querySelector('[data-psychotic-when]');
+        if (wrap) wrap.hidden = !el.checked;
+      }
+      updatePreviews(container, date);
+      save(container, date);
+    };
+
+    const opts = { signal };
+    container.addEventListener('input', onInput, opts);
+    container.addEventListener('change', onInput, opts);
+    container.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      if (ev.target.matches('[data-chip-new]')) {
+        ev.preventDefault();
+        const group = ev.target.getAttribute('data-chip-new');
+        const btn = container.querySelector('[data-chip-add-save="' + group + '"]');
+        if (btn) btn.click();
+      }
+    }, opts);
+
+    container.addEventListener('click', ev => {
+      // закрыть подсказки первого запуска
+      const introDone = ev.target.closest('[data-intro-done]');
+      if (introDone) {
+        S().settings().introDone = true;
+        S().save();
+        const card = introDone.closest('.intro-card');
+        if (card) card.remove();
+        return;
+      }
+
+      // кнопка-цифра: быстрый ввод оценки
+      const qscore = ev.target.closest('[data-quick-val]');
+      if (qscore) {
+        const wrap = qscore.closest('[data-slider]');
+        const input = wrap && wrap.querySelector('input[type="range"]');
+        if (!input) return;
+        input.value = qscore.getAttribute('data-quick-val');
+        markRange(input);
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      // тап по ползунку без сдвига (значение осталось на середине) тоже фиксируем
+      const emptyRange = ev.target.closest('input[type="range"].is-empty');
+      if (emptyRange) {
+        markRange(emptyRange);
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      const more = ev.target.closest('[data-chips-more]');
+      if (more) {
+        const group = more.closest('[data-chip-group]');
+        const expanded = group.classList.toggle('is-expanded');
+        more.textContent = expanded ? 'свернуть' : more.getAttribute('data-more-label');
+        return;
+      }
+
+      const starGood = ev.target.closest('[data-star-good]');
+      if (starGood) {
+        const on = !starGood.classList.contains('is-on');
+        starGood.classList.toggle('is-on', on);
+        starGood.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const row = starGood.closest('[data-row="good"]');
+        if (row) row.classList.toggle('is-starred', on);
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      const tagEditToggle = ev.target.closest('[data-tag-edit-toggle]');
+      if (tagEditToggle) {
+        const group = tagEditToggle.getAttribute('data-tag-edit-toggle');
+        const ed = container.querySelector('[data-tag-editor="' + group + '"]');
+        if (!ed) return;
+        ed.hidden = !ed.hidden;
+        if (!ed.hidden) {
+          const box = container.querySelector('[data-chip-add-box="' + group + '"]');
+          if (box) box.hidden = true;
+        }
+        return;
+      }
+
+      const tagRemove = ev.target.closest('[data-tag-remove]');
+      if (tagRemove) {
+        const group = tagRemove.getAttribute('data-tag-group');
+        const label = tagRemove.getAttribute('data-tag-remove') || '';
+        if (!TAG_GROUPS[group]) return;
+        const learn = ensureTagContainers();
+        const isDefault = (TAG_GROUPS[group].defaults() || []).some(x => x.toLowerCase() === label.toLowerCase());
+        if (isDefault) {
+          if (!learn.hiddenTags[group].some(x => x.toLowerCase() === label.toLowerCase())) {
+            learn.hiddenTags[group].push(label);
+          }
+        }
+        learn.customTags[group] = learn.customTags[group].filter(x => x.toLowerCase() !== label.toLowerCase());
+        S().save();
+        const selected = Array.from(container.querySelectorAll('[data-chip-group="' + group + '"] .chip.is-on'))
+          .map(c => c.getAttribute('data-val'))
+          .filter(x => x.toLowerCase() !== label.toLowerCase());
+        refreshTagGroup(container, group, selected);
+        updatePreviews(container, date);
+        save(container, date);
+        D.toast(isDefault ? 'Заголовок скрыт' : 'Свой вариант удалён');
+        return;
+      }
+
+      const tagReset = ev.target.closest('[data-tag-reset]');
+      if (tagReset) {
+        const group = tagReset.getAttribute('data-tag-reset');
+        if (!TAG_GROUPS[group]) return;
+        const learn = ensureTagContainers();
+        learn.hiddenTags[group] = [];
+        S().save();
+        const selected = Array.from(container.querySelectorAll('[data-chip-group="' + group + '"] .chip.is-on'))
+          .map(c => c.getAttribute('data-val'));
+        refreshTagGroup(container, group, selected);
+        updatePreviews(container, date);
+        save(container, date);
+        D.toast('Стандартные заголовки возвращены');
+        return;
+      }
+
+      const chipAddToggle = ev.target.closest('[data-chip-add-toggle]');
+      if (chipAddToggle) {
+        const group = chipAddToggle.getAttribute('data-chip-add-toggle');
+        const box = container.querySelector('[data-chip-add-box="' + group + '"]');
+        if (box) {
+          box.hidden = !box.hidden;
+          if (!box.hidden) {
+            const ed = container.querySelector('[data-tag-editor="' + group + '"]');
+            if (ed) ed.hidden = true;
+            const inp = box.querySelector('[data-chip-new]');
+            if (inp) inp.focus();
+          }
+        }
+        return;
+      }
+
+      const chipAddSave = ev.target.closest('[data-chip-add-save]');
+      if (chipAddSave) {
+        const group = chipAddSave.getAttribute('data-chip-add-save');
+        if (!TAG_GROUPS[group]) return;
+        const box = container.querySelector('[data-chip-add-box="' + group + '"]');
+        const inp = box && box.querySelector('[data-chip-new]');
+        const raw = inp ? inp.value.trim() : '';
+        if (!raw) { if (inp) inp.focus(); return; }
+        const existing = tagOptionsWith(group, []).find(x => x.toLowerCase() === raw.toLowerCase());
+        const selected = Array.from(container.querySelectorAll('[data-chip-group="' + group + '"] .chip.is-on')).map(c => c.getAttribute('data-val'));
+        if (existing) {
+          if (!selected.some(x => x.toLowerCase() === existing.toLowerCase())) selected.push(existing);
+          if (inp) inp.value = '';
+          if (box) box.hidden = true;
+          refreshTagGroup(container, group, selected);
+          updatePreviews(container, date);
+          save(container, date);
+          D.toast('Уже есть в списке — отметил(а)');
+          return;
+        }
+        const learn = ensureTagContainers();
+        learn.hiddenTags[group] = learn.hiddenTags[group].filter(x => x.toLowerCase() !== raw.toLowerCase());
+        learn.customTags[group].push(raw);
+        selected.push(raw);
+        S().save();
+        if (inp) inp.value = '';
+        if (box) box.hidden = true;
+        refreshTagGroup(container, group, selected);
+        updatePreviews(container, date);
+        save(container, date);
+        D.toast('Добавлено: ' + raw);
+        return;
+      }
+
+      const chip = ev.target.closest('[data-chip]');
+      if (chip) {
+        const group = chip.closest('[data-chip-group]');
+        const single = group && group.hasAttribute('data-single');
+        if (single) {
+          const wasOn = chip.classList.contains('is-on');
+          group.querySelectorAll('.chip').forEach(c => { c.classList.remove('is-on'); c.setAttribute('aria-pressed', 'false'); });
+          if (!wasOn) { chip.classList.add('is-on'); chip.setAttribute('aria-pressed', 'true'); }
+        } else {
+          chip.classList.toggle('is-on');
+          chip.setAttribute('aria-pressed', chip.classList.contains('is-on') ? 'true' : 'false');
+        }
+        if (group && group.getAttribute('data-chip-group') === 'complaints') {
+          const labels = Array.from(group.querySelectorAll('.chip.is-on')).map(c => c.getAttribute('data-val'));
+          refreshComplaintNotes(container, labels);
+        }
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      const del = ev.target.closest('[data-del-row]');
+      if (del) {
+        const row = del.closest('[data-row]');
+        if (row) row.remove();
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      const add = ev.target.closest('[data-add]');
+      if (add) {
+        const list = add.getAttribute('data-add');
+        if (list === 'meds') {
+          const host = container.querySelector('[data-list="meds"]');
+          host.insertAdjacentHTML('beforeend', medRowHtml());
+          const last = host.lastElementChild;
+          const inp = last.querySelector('[data-mfield="name"]');
+          if (inp) inp.focus();
+        } else if (list === 'good') {
+          const host = container.querySelector('[data-list="good"]');
+          host.insertAdjacentHTML('beforeend', goodRowHtml('', false));
+          const last = host.lastElementChild;
+          const inp = last.querySelector('[data-lfield]');
+          if (inp) inp.focus();
+        } else {
+          const host = container.querySelector('[data-list="' + list + '"]');
+          const ph = list === 'good' ? 'Что хорошего было?' : 'Вопрос врачу';
+          host.insertAdjacentHTML('beforeend', textRowHtml(list, '', ph));
+          const last = host.lastElementChild;
+          const inp = last.querySelector('[data-lfield]');
+          if (inp) inp.focus();
+        }
+        save(container, date);
+        return;
+      }
+
+      const goto = ev.target.closest('[data-goto]');
+      if (goto) {
+        const d = goto.getAttribute('data-goto');
+        save(container, date);
+        // саму навигацию выполнит глобальный обработчик в app.js
+        return;
+      }
+    }, opts);
+  }
+
+  D.views = D.views || {};
+  D.views.entry = { render, save, collect };
+})();
