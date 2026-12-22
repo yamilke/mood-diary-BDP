@@ -408,6 +408,14 @@
         if (cells && typeof cells === 'object' && Object.keys(cells).some(k => String(cells[k] || '').trim())) return true;
       }
     }
+    const cp = e.choicePoint;
+    if (cp && typeof cp === 'object') {
+      if (Array.isArray(cp.hooks) && cp.hooks.some(x => String(x || '').trim())) return true;
+      for (const k of ['thoughts', 'feelings', 'strategies', 'works', 'fearPast',
+        'values', 'actions', 'goals', 'skills', 'problem', 'context']) {
+        if (String(cp[k] || '').trim()) return true;
+      }
+    }
     return false;
   }
 
@@ -543,18 +551,47 @@
         if (!name) continue;
         const key = name.toLowerCase();
         if (!map.has(key)) {
-          map.set(key, { name, days: 0, doses: new Set(), effects: {}, dates: [] });
+          map.set(key, { name, days: 0, doses: new Set(), effects: {}, dates: [], dayDose: new Map() });
         }
         const rec = map.get(key);
         if (!seen.has(key)) { rec.days++; seen.add(key); }
         rec.dates.push(e.date);
-        if (m.dose) rec.doses.add(String(m.dose).trim());
+        const dose = m.dose ? String(m.dose).trim() : '';
+        if (dose) {
+          rec.doses.add(dose);
+          if (!rec.dayDose.has(e.date) || !rec.dayDose.get(e.date)) rec.dayDose.set(e.date, dose);
+        }
         if (m.effect) rec.effects[m.effect] = (rec.effects[m.effect] || 0) + 1;
       }
     }
     return Array.from(map.values())
-      .map(r => ({ name: r.name, days: r.days, doses: Array.from(r.doses), effects: r.effects, dates: r.dates }))
+      .map(r => ({
+        name: r.name,
+        days: r.days,
+        doses: Array.from(r.doses),
+        effects: r.effects,
+        dates: r.dates,
+        dayDose: Array.from(r.dayDose.entries()).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      }))
       .sort((a, b) => b.days - a.days);
+  }
+
+  /** Изменения дозы по дням: [{ date, from, to }] — только когда доза реально сменилась. */
+  function doseChangesOf(dayDose) {
+    const out = [];
+    let prev = null;
+    for (const [date, dose] of dayDose || []) {
+      if (!dose) continue;
+      if (prev && prev.dose !== dose) out.push({ date, from: prev.dose, to: dose });
+      prev = { date, dose };
+    }
+    return out.slice(-4);
+  }
+
+  /** Среднее настроение в окне [from, to] и число дней с оценкой. */
+  function moodWindow(entries, from, to) {
+    const vals = entries.filter(e => e.date >= from && e.date <= to && isNum(e.mood)).map(e => e.mood);
+    return { n: vals.length, avg: vals.length >= 3 ? U.avg(vals) : null };
   }
 
   /** Для каждого частого термина проверяем, не совпадает ли он с днями приёма конкретного лекарства. */
@@ -626,6 +663,10 @@
   function period(days) {
     const entries = D.store.range(days);       // по возрастанию даты
     const filled = entries.filter(hasContent);
+    const fromDate = U.addDays(U.todayISO(), -(days - 1));
+    const toDate = U.todayISO();
+    const visits = (D.store.visits ? D.store.visits() : [])
+      .filter(v => v.date >= fromDate && v.date <= toDate);
 
     const moodVals = entries.map(e => e.mood).filter(isNum);
     const anxVals = entries.map(e => e.anxiety).filter(isNum);
@@ -682,6 +723,20 @@
     }).filter(b => b.n > 0);
 
     const meds = medsSummary(entries);
+    for (const m of meds) {
+      m.changes = doseChangesOf(m.dayDose).map(ch => {
+        const before = moodWindow(filled, U.addDays(ch.date, -7), U.addDays(ch.date, -1));
+        const after = moodWindow(filled, ch.date, U.addDays(ch.date, 6));
+        if (before.avg != null && after.avg != null) {
+          ch.moodBefore = before.avg;
+          ch.moodAfter = after.avg;
+          ch.beforeN = before.n;
+          ch.afterN = after.n;
+        }
+        return ch;
+      });
+      delete m.dayDose;
+    }
     const sideEffects = detectTerms(filled);
     attachMedLinks(filled, sideEffects, meds);
 
@@ -755,6 +810,24 @@
       }
     }
 
+    const choicePoints = [];
+    for (const e of entries) {
+      const cp = e.choicePoint;
+      if (!cp || typeof cp !== 'object' || Array.isArray(cp)) continue;
+      const row = {
+        date: e.date,
+        hooks: Array.isArray(cp.hooks) ? cp.hooks.map(x => String(x || '').trim()).filter(Boolean) : [],
+        works: String(cp.works || '').trim(),
+        fearPast: String(cp.fearPast || '').trim()
+      };
+      for (const k of ['thoughts', 'feelings', 'strategies', 'values', 'actions', 'goals', 'skills', 'problem', 'context']) {
+        row[k] = String(cp[k] || '').trim();
+      }
+      const hasAny = row.hooks.length || ['thoughts', 'feelings', 'strategies', 'works', 'fearPast',
+        'values', 'actions', 'goals', 'skills', 'problem', 'context'].some(k => row[k]);
+      if (hasAny) choicePoints.push(row);
+    }
+
     const diaryDays = entries.filter(e => e.diary && e.diary.trim()).length;
 
     // пропущенные дни внутри периода (от первой до последней записи)
@@ -803,6 +876,7 @@
       dreams: countDreams(entries),
       meds,
       sideEffects,
+      visits,
       goodMoments,
       goodDays: goodDaysSet.size,
       complaints,
@@ -810,6 +884,7 @@
       tags,
       moodNotes,
       triads,
+      choicePoints,
       userQuestions,
       diaryQuestions: extractDiaryQuestions(entries),
       diaryDays,

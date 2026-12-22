@@ -112,6 +112,11 @@
         '</div>').join('') + '</div>' +
       '<button type="button" class="add-btn" id="addMed">+ Добавить лекарство</button></div></div>';
 
+    html += '<div class="card"><div class="card-head"><span class="card-title">Приёмы у врача</span>' +
+      '<span class="card-preview">' + D.store.visits().length + '</span></div><div class="card-body">' +
+      '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
+      '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
+
     html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +
       '<div class="card-body"><div class="chips" data-theme-group>' +
       ['auto', 'light', 'dark'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +

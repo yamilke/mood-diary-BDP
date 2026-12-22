@@ -30,11 +30,98 @@
     act: 'Открытость → осознанность → вовлечённость. Не про «правильные» мысли, а про то, как замечать и действовать по ценностям.'
   };
 
+  const CHOICE_FIELDS = [
+    ['thoughts', 'Мысли', 'Что промелькнуло в голове?', 'Например: «Я не справлюсь», «Опять всё сломается»…'],
+    ['feelings', 'Чувства и ощущения', 'Что ты почувствовал(а) — в душе и в теле?', 'Тревога, стыд, пустота; напряжение в плечах, ком в горле…'],
+    ['strategies', 'Стратегии', 'Что ты делаешь, чтобы избежать этого опыта?', 'Откладываю, ухожу в телефон, молчу, спорю, пью…'],
+    ['values', 'Ценности', 'Каким человеком ты хочешь быть?', 'Например: честным, заботливым, смелым, спокойным…'],
+    ['actions', 'Ценностные действия', 'Что можно делать по этим ценностям — даже когда тяжело?', 'Позвонить близкому, выйти на прогулку, сказать «мне нужна помощь»…'],
+    ['goals', 'Цели', 'Куда ты хочешь прийти?', 'Маленькие и большие цели — как угодно…'],
+    ['skills', 'Навыки / сильные стороны', 'На что ты можешь опереться?', 'Что уже получается, чему научился(ась), кто поддерживает…'],
+    ['problem', 'Вызов / проблема', 'Что сейчас мешает двигаться к жизни, которой хочется?', 'Например: тревога перед людьми, нехватка денег, усталость…'],
+    ['context', 'Ситуация / контекст', 'Где, когда и с кем это происходит?', 'Например: на работе, вечером, когда остаюсь один(одна)…']
+  ];
+
+  const CHOICE_TEXT_KEYS = CHOICE_FIELDS.map(x => x[0]);
+
   function currentMode() {
     return S().settings().triadMode === 'act' ? 'act' : 'cbt';
   }
 
   function fieldId(mode, key) { return 'triad.' + mode + '.' + key; }
+
+  function choiceChips(selected) {
+    const sel = new Set(selected || []);
+    return '<div class="chips" data-choice-hooks>' + (D.data.choiceHooks || []).map(h =>
+      '<button type="button" class="chip' + (sel.has(h) ? ' is-on' : '') + '" data-choice-hook="' + U.esc(h) +
+      '" aria-pressed="' + sel.has(h) + '">' + U.esc(h) + '</button>'
+    ).join('') + '</div>';
+  }
+
+  function yesNoChips(name, value) {
+    return '<div class="chips choice-yn" data-choice-yn="' + name + '">' + ['да', 'нет'].map(v =>
+      '<button type="button" class="chip' + (value === v ? ' is-on' : '') + '" data-choice-yn-val="' + v + '">' +
+      (v === 'да' ? 'Да' : 'Нет') + '</button>'
+    ).join('') + '</div>';
+  }
+
+  function choiceStep(key, title, q, ph, value) {
+    return '<div class="triad-step">' +
+      '<div class="triad-step-head"><h3>' + U.esc(title) + '</h3></div>' +
+      (q ? '<div class="q">' + U.esc(q) + '</div>' : '') +
+      '<textarea class="inp ta" rows="2" data-choice-field="' + key + '" placeholder="' + U.esc(ph) + '">' +
+      U.esc(value || '') + '</textarea></div>';
+  }
+
+  function choiceFilled(cp) {
+    if (!cp) return 0;
+    let n = (cp.hooks || []).length;
+    for (const key of CHOICE_TEXT_KEYS.concat(['works', 'fearPast'])) if (String(cp[key] || '').trim()) n++;
+    return n;
+  }
+
+  function choicePointHtml(e) {
+    const cp = e.choicePoint || {};
+    const filled = choiceFilled(cp);
+    return '<details class="card choice-card"' + (filled ? ' open' : '') + '>' +
+      '<summary><span class="card-title">Точка выбора</span>' +
+      '<span class="card-preview">' + (filled ? 'заполнено: ' + filled : 'по желанию') + '</span></summary>' +
+      '<div class="card-body">' +
+      '<p class="hint">Куда я двигаюсь: <b>ОТ</b> — от жизни, которой хочу жить (избегание), или <b>К</b> — к ней (по ценностям). ' +
+      'Заполняй, что получается, — это не тест и не оценка.</p>' +
+
+      '<div class="choice-map" aria-hidden="true">' +
+      '<div class="choice-map-side"><span class="choice-map-arrow">←</span>' +
+      '<span class="choice-map-label">Сливаюсь</span></div>' +
+      '<div class="choice-map-center">Точка<br>выбора</div>' +
+      '<div class="choice-map-side is-right"><span class="choice-map-label">Расцепляюсь</span>' +
+      '<span class="choice-map-arrow">→</span></div>' +
+      '</div>' +
+
+      '<div class="choice-block"><div class="choice-block-head">ОТ · что уводит в сторону</div>' +
+      '<div class="triad-step"><div class="triad-step-head"><h3>Что сажает меня на крючок</h3></div>' +
+      '<div class="q">Что держит в ловушке?</div>' + choiceChips(cp.hooks) + '</div>' +
+      choiceStep('thoughts', 'Мысли', 'Что промелькнуло в голове?', 'Например: «Я не справлюсь»…', cp.thoughts) +
+      choiceStep('feelings', 'Чувства и ощущения', 'Что ты почувствовал(а) — в душе и в теле?', 'Тревога, стыд, напряжение в плечах…', cp.feelings) +
+      choiceStep('strategies', 'Стратегии', 'Что ты делаешь, чтобы избежать этого опыта?', 'Откладываю, ухожу в телефон, молчу…', cp.strategies) +
+      '<div class="triad-step"><div class="triad-step-head"><h3>Работает ли это в долгосрочной перспективе?</h3></div>' +
+      yesNoChips('works', cp.works) + '</div>' +
+      '<div class="triad-step"><div class="triad-step-head"><h3>Есть страх перед прошлым неприятным опытом?</h3></div>' +
+      yesNoChips('fearPast', cp.fearPast) + '</div>' +
+      '</div>' +
+
+      '<div class="choice-block"><div class="choice-block-head">К · к жизни, которой хочу жить</div>' +
+      choiceStep('values', 'Ценности', 'Каким человеком ты хочешь быть?', 'Честным, заботливым, смелым…', cp.values) +
+      choiceStep('actions', 'Ценностные действия', 'Что можно делать по этим ценностям — даже когда тяжело?', 'Позвонить близкому, выйти на прогулку…', cp.actions) +
+      choiceStep('goals', 'Цели', 'Куда ты хочешь прийти?', 'Маленькие и большие цели…', cp.goals) +
+      choiceStep('skills', 'Навыки / сильные стороны', 'На что ты можешь опереться?', 'Что уже получается, кто поддерживает…', cp.skills) +
+      choiceStep('problem', 'Вызов / проблема', 'Что сейчас мешает двигаться к жизни, которой хочется?', 'Тревога перед людьми, усталость…', cp.problem) +
+      choiceStep('context', 'Ситуация / контекст', 'Где, когда и с кем это происходит?', 'На работе, вечером, когда остаюсь один(одна)…', cp.context) +
+      '</div>' +
+
+      '<p class="hint">Сохраняется в записи дня и попадает в отчёт для врача.</p>' +
+      '</div></details>';
+  }
 
   function daySummaryHtml(e, date) {
     const bits = [];
@@ -146,7 +233,9 @@
       '<div class="card"><div class="card-head"><span class="card-title">' + MODE_TITLES[mode] + '</span></div>' +
       '<div class="card-body triad-steps" data-triad-form>' + fields +
       '<p class="hint">Заполняй своими словами. Достаточно одного-двух пунктов — и уже видно, где можно что-то изменить. Триада сохраняется в записи дня и попадает в отчёт для врача.</p>' +
-      '</div></div>';
+      '</div></div>' +
+
+      choicePointHtml(e);
 
     container.innerHTML = html;
     bind(container, date, signal);
@@ -167,6 +256,33 @@
     if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
   }
 
+  function saveChoice(container, date) {
+    const e = S().entry(date);
+    const cp = e.choicePoint || {};
+    container.querySelectorAll('[data-choice-field]').forEach(el => {
+      const key = el.getAttribute('data-choice-field');
+      if (key && CHOICE_TEXT_KEYS.includes(key)) cp[key] = el.value;
+    });
+    cp.hooks = Array.from(container.querySelectorAll('[data-choice-hook].is-on'))
+      .map(b => b.getAttribute('data-choice-hook')).filter(Boolean);
+    for (const name of ['works', 'fearPast']) {
+      const on = container.querySelector('[data-choice-yn="' + name + '"] .chip.is-on');
+      cp[name] = on ? on.getAttribute('data-choice-yn-val') : '';
+    }
+    e.choicePoint = cp;
+    if (D.analyze.hasContent(e)) S().setEntry(e);
+    else S().deleteEntry(date);
+    const n = choiceFilled(cp);
+    const card = container.querySelector('details.choice-card');
+    if (card) {
+      const pv = card.querySelector('.card-preview');
+      if (pv) pv.textContent = n ? 'заполнено: ' + n : 'по желанию';
+      if (n) card.setAttribute('open', '');
+    }
+    const st = container.querySelector('[data-triad-save]');
+    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+  }
+
   function bind(container, date, signal) {
     container.addEventListener('click', ev => {
       const modeBtn = ev.target.closest('[data-triad-mode]');
@@ -176,6 +292,28 @@
         S().settings().triadMode = mode;
         S().save();
         D.rerender();
+        return;
+      }
+
+      const hook = ev.target.closest('[data-choice-hook]');
+      if (hook) {
+        const on = !hook.classList.contains('is-on');
+        hook.classList.toggle('is-on', on);
+        hook.setAttribute('aria-pressed', on ? 'true' : 'false');
+        saveChoice(container, date);
+        return;
+      }
+
+      const yn = ev.target.closest('[data-choice-yn-val]');
+      if (yn) {
+        const group = yn.closest('[data-choice-yn]');
+        if (!group) return;
+        group.querySelectorAll('.chip').forEach(b => {
+          const on = b === yn;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        saveChoice(container, date);
         return;
       }
 
@@ -198,7 +336,9 @@
     }, { signal });
 
     const onEdit = ev => {
-      if (ev.target && ev.target.matches && ev.target.matches('[data-triad-field]')) saveTriad(container, date);
+      if (!ev.target || !ev.target.matches) return;
+      if (ev.target.matches('[data-triad-field]')) saveTriad(container, date);
+      else if (ev.target.matches('[data-choice-field]')) saveChoice(container, date);
     };
     container.addEventListener('input', onEdit, { signal });
     container.addEventListener('change', onEdit, { signal });

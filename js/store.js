@@ -21,6 +21,7 @@
   const appetites = ['нет аппетита', 'меньше обычного', 'как обычно', 'больше обычного', 'переедание'];
   const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
   const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
+  const choiceHooks = ['Прошлое', 'Будущее', 'История о себе', 'Причины', 'Правила', 'Суждения'];
 
   // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
   const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
@@ -358,6 +359,7 @@
         meds: []   // [{id, name, dose}]
       },
       entries: {}, // { 'YYYY-MM-DD': entry }
+      visits: [],  // [{ id, date, doctor, changes, said, next }]
       learning: defaultLearning()
     };
   }
@@ -455,6 +457,88 @@
     return out;
   }
 
+  /** «Точка выбора» (АСТ): куда я двигаюсь — от жизни, которой хочу жить, или к ней. */
+  function defaultChoicePoint() {
+    return {
+      hooks: [],        // что сажает на крючок: Прошлое, Будущее, История о себе…
+      thoughts: '',     // мысли
+      feelings: '',     // чувства и ощущения
+      strategies: '',   // что делаю, чтобы избежать
+      works: '',        // работает ли это в долгосрочной перспективе: 'да' | 'нет'
+      fearPast: '',     // страх перед прошлым неприятным опытом: 'да' | 'нет'
+      values: '',       // ценности: каким человеком хочу быть
+      actions: '',      // ценностные действия
+      goals: '',        // цели
+      skills: '',       // навыки / сильные стороны
+      problem: '',      // вызов / проблема
+      context: ''       // ситуация / контекст
+    };
+  }
+
+  const CHOICE_TEXT_KEYS = ['thoughts', 'feelings', 'strategies', 'values', 'actions', 'goals', 'skills', 'problem', 'context'];
+
+  function normalizeChoicePoint(raw) {
+    const out = defaultChoicePoint();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    out.hooks = Array.isArray(raw.hooks)
+      ? raw.hooks.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim())
+      : [];
+    for (const key of CHOICE_TEXT_KEYS) {
+      out[key] = typeof raw[key] === 'string' ? raw[key] : (raw[key] == null ? '' : String(raw[key]));
+    }
+    out.works = raw.works === 'да' || raw.works === 'нет' ? raw.works : '';
+    out.fearPast = raw.fearPast === 'да' || raw.fearPast === 'нет' ? raw.fearPast : '';
+    return out;
+  }
+
+  function choicePointHasContent(cp) {
+    if (!cp || typeof cp !== 'object' || Array.isArray(cp)) return false;
+    if (Array.isArray(cp.hooks) && cp.hooks.some(x => String(x || '').trim())) return true;
+    return CHOICE_TEXT_KEYS.concat(['works', 'fearPast']).some(k => String(cp[k] || '').trim());
+  }
+
+  /* ---------- Приёмы у врача (отдельно от дневника) ---------- */
+
+  const VISIT_TEXT_KEYS = ['doctor', 'changes', 'said', 'next'];
+
+  function blankVisit(date) {
+    return {
+      id: U.uid(),
+      date: U.isISODate(date) ? date : U.todayISO(),
+      doctor: '',
+      changes: '', // что изменили в лечении
+      said: '',    // что сказал врач
+      next: ''     // следующие шаги
+    };
+  }
+
+  function visitHasContent(v) {
+    return !!v && VISIT_TEXT_KEYS.some(k => String(v[k] || '').trim());
+  }
+
+  function normalizeVisit(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const date = typeof raw.date === 'string' && U.isISODate(raw.date) ? raw.date : '';
+    if (!date) return null;
+    const out = { id: raw.id != null && String(raw.id).trim() ? String(raw.id) : U.uid(), date };
+    for (const k of VISIT_TEXT_KEYS) out[k] = raw[k] == null ? '' : String(raw[k]);
+    return visitHasContent(out) ? out : null;
+  }
+
+  function normalizeVisits(raw) {
+    if (!Array.isArray(raw)) return [];
+    const ids = new Set();
+    const out = [];
+    for (const item of raw) {
+      const v = normalizeVisit(item);
+      if (!v) continue;
+      if (ids.has(v.id)) v.id = U.uid();
+      ids.add(v.id);
+      out.push(v);
+    }
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+
   function blankEntry(date) {
     return {
       date: date,
@@ -485,6 +569,7 @@
       good: [],           // ['...']
       goodStarred: [],    // тексты хороших моментов, выделенных ★
       triad: defaultTriad(), // КПТ / АСТ триада дня
+      choicePoint: defaultChoicePoint(), // «Точка выбора» (АСТ)
       diary: '',
       questions: [],      // ['...']
       updatedAt: null
@@ -564,6 +649,7 @@
       }
     }
     out.triad = normalizeTriad(e.triad);
+    out.choicePoint = normalizeChoicePoint(e.choicePoint);
     out.questions = Array.isArray(e.questions) ? e.questions.slice() : [];
     out.anxietyWhy = typeof e.anxietyWhy === 'string' ? e.anxietyWhy : (e.anxietyWhy == null ? '' : String(e.anxietyWhy));
     out.anxietyThoughts = typeof e.anxietyThoughts === 'string' ? e.anxietyThoughts : (e.anxietyThoughts == null ? '' : String(e.anxietyThoughts));
@@ -620,6 +706,7 @@
         if (!out.updatedAt) out.updatedAt = Date.now();
         s.entries[date] = out;
       }
+      s.visits = normalizeVisits(parsed.visits);
       return s;
     },
 
@@ -655,6 +742,37 @@
 
     deleteEntry(date) {
       delete this.state.entries[date];
+      this.save();
+    },
+
+    /* ---------- приёмы у врача ---------- */
+
+    /** Все приёмы, новые сначала. */
+    visits() {
+      return normalizeVisits(this.state.visits);
+    },
+
+    /** Сохранить приём; пустой (без текста) — удалить, если он был. */
+    saveVisit(visit) {
+      if (!visit || typeof visit !== 'object') return false;
+      const list = Array.isArray(this.state.visits) ? this.state.visits : [];
+      const idx = list.findIndex(v => v && v.id === visit.id);
+      const hasText = VISIT_TEXT_KEYS.some(k => String(visit[k] || '').trim());
+      if (!hasText) {
+        if (idx >= 0) { list.splice(idx, 1); this.state.visits = list; this.save(); }
+        return false;
+      }
+      const nv = normalizeVisit(visit);
+      if (!nv) return false; // дата ещё не введена — ничего не трогаем
+      if (idx >= 0) list[idx] = nv;
+      else list.push(nv);
+      this.state.visits = list;
+      this.save();
+      return true;
+    },
+
+    deleteVisit(id) {
+      this.state.visits = (this.state.visits || []).filter(v => v && v.id !== id);
       this.save();
     },
 
@@ -710,8 +828,9 @@
 
   D.store = store;
   D.data = {
-    moodTags, complaintTags, appetites, dreamMemory, psychoticDurations,
+    moodTags, complaintTags, appetites, dreamMemory, psychoticDurations, choiceHooks,
     sideEffectTerms, sideEffectAliases,
-    blankEntry, normalizeEntry
+    blankEntry, normalizeEntry,
+    blankVisit, normalizeVisit
   };
 })();

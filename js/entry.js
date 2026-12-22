@@ -479,6 +479,7 @@
     // сохраняем id/дату создания; триада ведётся на отдельной вкладке
     if (cur.updatedAt) e.updatedAt = cur.updatedAt;
     if (cur.triad) e.triad = cur.triad;
+    if (cur.choicePoint) e.choicePoint = cur.choicePoint;
     // старые мягкие вопросы больше не показываются в форме, но их текст не теряем
     if (cur.anxietyThoughts) e.anxietyThoughts = cur.anxietyThoughts;
     if (cur.anxietyHelp) e.anxietyHelp = cur.anxietyHelp;

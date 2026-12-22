@@ -140,6 +140,53 @@
     act: [['openness', 'Открытость'], ['awareness', 'Осознанность'], ['action', 'Вовлечённость']]
   };
 
+  const CHOICE_LABELS = [
+    ['hooks', 'Что сажает на крючок'],
+    ['thoughts', 'ОТ · Мысли'],
+    ['feelings', 'ОТ · Чувства и ощущения'],
+    ['strategies', 'ОТ · Стратегии (что делаю, чтобы избежать)'],
+    ['works', 'ОТ · Работает в долгосрочной перспективе'],
+    ['fearPast', 'ОТ · Страх перед прошлым опытом'],
+    ['values', 'К · Ценности'],
+    ['actions', 'К · Ценностные действия'],
+    ['goals', 'К · Цели'],
+    ['skills', 'К · Навыки и сильные стороны'],
+    ['problem', 'Вызов / проблема'],
+    ['context', 'Ситуация / контекст']
+  ];
+
+  function choicePointValue(cp, key) {
+    if (key === 'hooks') return (cp.hooks || []).join(', ');
+    return cp[key] || '';
+  }
+
+  function choicePointsHtml(list) {
+    return (list || []).map(cp => {
+      const rows = [];
+      for (const [key, label] of CHOICE_LABELS) {
+        const val = choicePointValue(cp, key);
+        if (!val) continue;
+        rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>');
+      }
+      if (!rows.length) return '';
+      return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(cp.date) + '</div>' + rows.join('') + '</div>';
+    }).filter(Boolean).join('');
+  }
+
+  function visitsHtml(list) {
+    return '<div class="visit-rep-list">' + (list || []).map(v => {
+      const rows = [];
+      if (v.doctor) rows.push(['Врач', v.doctor]);
+      if (v.changes) rows.push(['Изменили', v.changes]);
+      if (v.said) rows.push(['Сказал', v.said]);
+      if (v.next) rows.push(['Дальше', v.next]);
+      if (!rows.length) return '';
+      return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(v.date) + '</div>' +
+        rows.map(([label, val]) => '<div class="triad-rep-row"><span class="triad-rep-label">' +
+          label + ':</span> ' + U.esc(val) + '</div>').join('') + '</div>';
+    }).filter(Boolean).join('') + '</div>';
+  }
+
   function triadsHtml(list) {
     return list.map(t => {
       const rows = [];
@@ -194,6 +241,32 @@
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
       '<div class="card-body"><ul class="insight-list">' + a.links.map(l => '<li>' + U.esc(l) + '</li>').join('') + '</ul></div></div>';
+
+    const doseChangesAll = [];
+    for (const m of a.meds) {
+      for (const ch of m.changes || []) doseChangesAll.push({ med: m.name, ...ch });
+    }
+    if (doseChangesAll.length) {
+      html += '<div class="card"><div class="card-head"><span class="card-title">Лекарства: изменения доз</span>' +
+        '<span class="card-preview">' + doseChangesAll.length + '</span></div><div class="card-body">' +
+        '<ul class="insight-list">' + doseChangesAll.map(ch => {
+          let line = U.esc(ch.med) + ': ' + U.esc(ch.from) + ' → ' + U.esc(ch.to) + ' (по записям, с ' + U.fmtDate(ch.date) + ')';
+          if (ch.moodBefore != null && ch.moodAfter != null) {
+            line += ' — настроение до ' + U.num(ch.moodBefore) + '/10 (' + ch.beforeN + ' дн.), после ' +
+              U.num(ch.moodAfter) + '/10 (' + ch.afterN + ' дн.)';
+          }
+          return '<li>' + line + '</li>';
+        }).join('') + '</ul>' +
+        '<p class="hint">Дозы взяты из записей дня. Изменение настроения рядом со сменой дозы — не доказательство причины: так бывает и само по себе. Обсуди это с врачом.</p>' +
+        '</div></div>';
+    }
+
+    if (a.visits && a.visits.length) {
+      html += '<details class="card"><summary><span class="card-title">Приёмы у врача</span>' +
+        '<span class="card-preview">' + a.visits.length + '</span></summary><div class="card-body">' +
+        visitsHtml(a.visits) +
+        '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></details>';
+    }
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Вопросы к врачу</span>' +
       '<span class="card-preview">' + a.questions.length + '</span></div><div class="card-body">';
@@ -402,6 +475,13 @@
     if (a.n === 0) {
       html += '<div class="empty"><div class="empty-ico">🗒️</div><h2>Пока нечего показать</h2>' +
         '<p>Заполни хотя бы несколько дней, и отчёт соберётся сам.</p></div>';
+      if (a.visits && a.visits.length) {
+        html += '<div class="card"><div class="card-head"><span class="card-title">Приёмы у врача</span>' +
+          '<span class="card-preview">' + a.visits.length + '</span></div><div class="card-body">' +
+          visitsHtml(a.visits) +
+          '<p class="hint">Записей дней пока нет, поэтому в отчёт попали только приёмы.</p>' +
+          '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
+      }
       container.innerHTML = html;
       bind(container, signal);
       return;
@@ -413,6 +493,7 @@
       '<button type="button" class="btn primary" id="btnPrint">Печать / PDF</button>' +
       '<button type="button" class="btn" id="btnShare">Поделиться</button>' +
       '<button type="button" class="btn" id="btnCopy">Копировать</button>' +
+      '<button type="button" class="btn" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>';
 
     if (compact) {
@@ -477,11 +558,30 @@
     }
 
     if (a.meds.length) {
+      const changes = [];
+      for (const m of a.meds) {
+        for (const ch of m.changes || []) {
+          let line = U.esc(m.name) + ': ' + U.esc(ch.from) + ' → ' + U.esc(ch.to) + ' (по записям, с ' + U.fmtDate(ch.date) + ')';
+          if (ch.moodBefore != null && ch.moodAfter != null) {
+            line += '. Настроение до смены в среднем ' + U.num(ch.moodBefore) + '/10 (' + ch.beforeN +
+              ' ' + U.plural(ch.beforeN, 'день', 'дня', 'дней') + '), после — ' + U.num(ch.moodAfter) + '/10 (' +
+              ch.afterN + ' ' + U.plural(ch.afterN, 'день', 'дня', 'дней') + ')';
+          }
+          changes.push(line);
+        }
+      }
       html += '<div class="rep-block"><h2>Лекарства</h2><table class="tbl">' +
         '<thead><tr><th>Препарат</th><th>Дней</th><th>Дозы</th></tr></thead><tbody>' +
         a.meds.map(m => '<tr><td>' + U.esc(m.name) + '</td><td>' + m.days + '</td><td>' +
           U.esc(m.doses.join(', ') || '—') + '</td></tr>').join('') +
-        '</tbody></table></div>';
+        '</tbody></table>' +
+        (changes.length ? '<p class="rep-note">Изменения доз: ' + changes.join('; ') +
+          '. Это наблюдение, а не доказательство причины — обсуди с врачом.</p>' : '') +
+        '</div>';
+    }
+
+    if (a.visits && a.visits.length) {
+      html += '<div class="rep-block"><h2>Приёмы у врача</h2>' + visitsHtml(a.visits) + '</div>';
     }
 
     if ((a.complaints && a.complaints.length) || (a.complaintNotes && a.complaintNotes.length)) {
@@ -511,6 +611,12 @@
 
     if (a.triads && a.triads.length) {
       html += '<div class="rep-block"><h2>Триада (КПТ / АСТ)</h2>' + triadsHtml(a.triads) + '</div>';
+    }
+
+    if (a.choicePoints && a.choicePoints.length) {
+      html += '<div class="rep-block"><h2>Точка выбора</h2>' +
+        '<p class="rep-note">Куда я двигаюсь: ОТ — от жизни, которой хочу жить, или К — к ней.</p>' +
+        choicePointsHtml(a.choicePoints) + '</div>';
     }
 
     if (a.questions.length) {
@@ -578,7 +684,27 @@
     }
     if (a.meds.length) {
       L.push('ЛЕКАРСТВА:');
-      for (const m of a.meds) L.push('— ' + m.name + ': ' + m.days + ' дн.' + (m.doses.length ? ', дозы ' + m.doses.join(', ') : ''));
+      for (const m of a.meds) {
+        L.push('— ' + m.name + ': ' + m.days + ' дн.' + (m.doses.length ? ', дозы ' + m.doses.join(', ') : ''));
+        for (const ch of m.changes || []) {
+          let line = '  смена дозы: ' + ch.from + ' → ' + ch.to + ' (по записям, с ' + U.fmtDateShort(ch.date) + ')';
+          if (ch.moodBefore != null && ch.moodAfter != null) {
+            line += '; настроение до ' + U.num(ch.moodBefore) + '/10 (' + ch.beforeN + ' дн.), после ' +
+              U.num(ch.moodAfter) + '/10 (' + ch.afterN + ' дн.)';
+          }
+          L.push(line);
+        }
+      }
+      L.push('');
+    }
+    if (a.visits && a.visits.length) {
+      L.push('ПРИЁМЫ У ВРАЧА:');
+      for (const v of a.visits) {
+        L.push('— ' + U.fmtDate(v.date) + (v.doctor ? ', врач: ' + v.doctor : ''));
+        if (v.changes) L.push('  изменили: ' + v.changes);
+        if (v.said) L.push('  сказал: ' + v.said);
+        if (v.next) L.push('  дальше: ' + v.next);
+      }
       L.push('');
     }
     if (a.sideEffects.length) {
@@ -613,6 +739,17 @@
     if (a.questions.length) {
       L.push('ВОПРОСЫ К ВРАЧУ:');
       a.questions.forEach((q, i) => L.push((i + 1) + '. ' + q.text));
+      L.push('');
+    }
+    if (a.choicePoints && a.choicePoints.length) {
+      L.push('ТОЧКА ВЫБОРА (ОТ / К):');
+      for (const cp of a.choicePoints) {
+        L.push('— ' + U.fmtDate(cp.date));
+        for (const [key, label] of CHOICE_LABELS) {
+          const val = choicePointValue(cp, key);
+          if (val) L.push('  ' + label + ': ' + val);
+        }
+      }
       L.push('');
     }
     L.push('Собрано в приложении «Дневник состояния». Не является медицинским заключением.');

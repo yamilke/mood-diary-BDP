@@ -232,6 +232,7 @@ button { font: inherit; color: inherit; }
   border-radius: var(--r-md);
   padding: 11px 13px;
   color: var(--text);
+  font-family: inherit;
   font-size: 16px; /* >=16px чтобы iOS не зумил */
   outline: none;
   transition: border-color .15s, background .15s;
@@ -263,6 +264,16 @@ button { font: inherit; color: inherit; }
   background: transparent; color: var(--muted-2); display: grid; place-items: center; cursor: pointer;
 }
 .row-del:active { background: var(--bad-soft); color: var(--bad); }
+
+/* Приёмы у врача */
+.visit-card { background: var(--surface-2); border-radius: var(--r-md); padding: 12px; margin-top: 12px; }
+.visit-card .inp { background: var(--surface); }
+.visit-head { display: flex; align-items: flex-end; gap: 8px; }
+.visit-head .visit-date { flex: 1; max-width: 190px; }
+.visit-head .savestate { flex: 1; text-align: right; padding-bottom: 12px; }
+.visit-card .field { margin-top: 10px; }
+.visit-card .ta { min-height: 60px; }
+.visit-card .add-btn { margin-top: 0; }
 
 .add-btn {
   width: 100%; margin-top: 10px; padding: 11px;
@@ -413,6 +424,19 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 }
 .triad-step .q { margin: 4px 0 7px; color: var(--text); font-weight: 500; font-size: 13.5px; }
 .triad-step .ta { background: var(--surface); }
+.choice-card { margin-top: 14px; }
+.choice-block { margin: 0 0 14px; }
+.choice-block:last-of-type { margin-bottom: 6px; }
+.choice-block-head { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--accent-text); margin: 2px 0 8px; }
+.choice-map { display: flex; align-items: stretch; gap: 6px; margin: 4px 0 14px; }
+.choice-map-side { flex: 1; display: flex; align-items: center; gap: 5px; padding: 7px 8px; border-radius: var(--r-md); background: var(--surface-2); min-width: 0; }
+.choice-map-side.is-right { justify-content: flex-end; }
+.choice-map-arrow { font-size: 17px; line-height: 1; color: var(--accent-text); flex: none; }
+.choice-map-label { font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.choice-map-center { flex: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-text); }
+.choice-yn { margin: 2px 0 0; }
+.choice-card .triad-step { margin-bottom: 8px; }
+.choice-card .hint:last-child { margin-bottom: 0; }
 .triad-rep { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .triad-rep:last-child { border-bottom: 0; }
 .triad-rep-date { font-weight: 650; margin-bottom: 4px; }
@@ -920,6 +944,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
   const appetites = ['нет аппетита', 'меньше обычного', 'как обычно', 'больше обычного', 'переедание'];
   const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
   const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
+  const choiceHooks = ['Прошлое', 'Будущее', 'История о себе', 'Причины', 'Правила', 'Суждения'];
 
   // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
   const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
@@ -1257,6 +1282,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
         meds: []   // [{id, name, dose}]
       },
       entries: {}, // { 'YYYY-MM-DD': entry }
+      visits: [],  // [{ id, date, doctor, changes, said, next }]
       learning: defaultLearning()
     };
   }
@@ -1354,6 +1380,88 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     return out;
   }
 
+  /** «Точка выбора» (АСТ): куда я двигаюсь — от жизни, которой хочу жить, или к ней. */
+  function defaultChoicePoint() {
+    return {
+      hooks: [],        // что сажает на крючок: Прошлое, Будущее, История о себе…
+      thoughts: '',     // мысли
+      feelings: '',     // чувства и ощущения
+      strategies: '',   // что делаю, чтобы избежать
+      works: '',        // работает ли это в долгосрочной перспективе: 'да' | 'нет'
+      fearPast: '',     // страх перед прошлым неприятным опытом: 'да' | 'нет'
+      values: '',       // ценности: каким человеком хочу быть
+      actions: '',      // ценностные действия
+      goals: '',        // цели
+      skills: '',       // навыки / сильные стороны
+      problem: '',      // вызов / проблема
+      context: ''       // ситуация / контекст
+    };
+  }
+
+  const CHOICE_TEXT_KEYS = ['thoughts', 'feelings', 'strategies', 'values', 'actions', 'goals', 'skills', 'problem', 'context'];
+
+  function normalizeChoicePoint(raw) {
+    const out = defaultChoicePoint();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    out.hooks = Array.isArray(raw.hooks)
+      ? raw.hooks.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim())
+      : [];
+    for (const key of CHOICE_TEXT_KEYS) {
+      out[key] = typeof raw[key] === 'string' ? raw[key] : (raw[key] == null ? '' : String(raw[key]));
+    }
+    out.works = raw.works === 'да' || raw.works === 'нет' ? raw.works : '';
+    out.fearPast = raw.fearPast === 'да' || raw.fearPast === 'нет' ? raw.fearPast : '';
+    return out;
+  }
+
+  function choicePointHasContent(cp) {
+    if (!cp || typeof cp !== 'object' || Array.isArray(cp)) return false;
+    if (Array.isArray(cp.hooks) && cp.hooks.some(x => String(x || '').trim())) return true;
+    return CHOICE_TEXT_KEYS.concat(['works', 'fearPast']).some(k => String(cp[k] || '').trim());
+  }
+
+  /* ---------- Приёмы у врача (отдельно от дневника) ---------- */
+
+  const VISIT_TEXT_KEYS = ['doctor', 'changes', 'said', 'next'];
+
+  function blankVisit(date) {
+    return {
+      id: U.uid(),
+      date: U.isISODate(date) ? date : U.todayISO(),
+      doctor: '',
+      changes: '', // что изменили в лечении
+      said: '',    // что сказал врач
+      next: ''     // следующие шаги
+    };
+  }
+
+  function visitHasContent(v) {
+    return !!v && VISIT_TEXT_KEYS.some(k => String(v[k] || '').trim());
+  }
+
+  function normalizeVisit(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const date = typeof raw.date === 'string' && U.isISODate(raw.date) ? raw.date : '';
+    if (!date) return null;
+    const out = { id: raw.id != null && String(raw.id).trim() ? String(raw.id) : U.uid(), date };
+    for (const k of VISIT_TEXT_KEYS) out[k] = raw[k] == null ? '' : String(raw[k]);
+    return visitHasContent(out) ? out : null;
+  }
+
+  function normalizeVisits(raw) {
+    if (!Array.isArray(raw)) return [];
+    const ids = new Set();
+    const out = [];
+    for (const item of raw) {
+      const v = normalizeVisit(item);
+      if (!v) continue;
+      if (ids.has(v.id)) v.id = U.uid();
+      ids.add(v.id);
+      out.push(v);
+    }
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+
   function blankEntry(date) {
     return {
       date: date,
@@ -1384,6 +1492,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       good: [],           // ['...']
       goodStarred: [],    // тексты хороших моментов, выделенных ★
       triad: defaultTriad(), // КПТ / АСТ триада дня
+      choicePoint: defaultChoicePoint(), // «Точка выбора» (АСТ)
       diary: '',
       questions: [],      // ['...']
       updatedAt: null
@@ -1463,6 +1572,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       }
     }
     out.triad = normalizeTriad(e.triad);
+    out.choicePoint = normalizeChoicePoint(e.choicePoint);
     out.questions = Array.isArray(e.questions) ? e.questions.slice() : [];
     out.anxietyWhy = typeof e.anxietyWhy === 'string' ? e.anxietyWhy : (e.anxietyWhy == null ? '' : String(e.anxietyWhy));
     out.anxietyThoughts = typeof e.anxietyThoughts === 'string' ? e.anxietyThoughts : (e.anxietyThoughts == null ? '' : String(e.anxietyThoughts));
@@ -1519,6 +1629,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
         if (!out.updatedAt) out.updatedAt = Date.now();
         s.entries[date] = out;
       }
+      s.visits = normalizeVisits(parsed.visits);
       return s;
     },
 
@@ -1554,6 +1665,37 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 
     deleteEntry(date) {
       delete this.state.entries[date];
+      this.save();
+    },
+
+    /* ---------- приёмы у врача ---------- */
+
+    /** Все приёмы, новые сначала. */
+    visits() {
+      return normalizeVisits(this.state.visits);
+    },
+
+    /** Сохранить приём; пустой (без текста) — удалить, если он был. */
+    saveVisit(visit) {
+      if (!visit || typeof visit !== 'object') return false;
+      const list = Array.isArray(this.state.visits) ? this.state.visits : [];
+      const idx = list.findIndex(v => v && v.id === visit.id);
+      const hasText = VISIT_TEXT_KEYS.some(k => String(visit[k] || '').trim());
+      if (!hasText) {
+        if (idx >= 0) { list.splice(idx, 1); this.state.visits = list; this.save(); }
+        return false;
+      }
+      const nv = normalizeVisit(visit);
+      if (!nv) return false; // дата ещё не введена — ничего не трогаем
+      if (idx >= 0) list[idx] = nv;
+      else list.push(nv);
+      this.state.visits = list;
+      this.save();
+      return true;
+    },
+
+    deleteVisit(id) {
+      this.state.visits = (this.state.visits || []).filter(v => v && v.id !== id);
       this.save();
     },
 
@@ -1609,9 +1751,10 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 
   D.store = store;
   D.data = {
-    moodTags, complaintTags, appetites, dreamMemory, psychoticDurations,
+    moodTags, complaintTags, appetites, dreamMemory, psychoticDurations, choiceHooks,
     sideEffectTerms, sideEffectAliases,
-    blankEntry, normalizeEntry
+    blankEntry, normalizeEntry,
+    blankVisit, normalizeVisit
   };
 })();
 
@@ -2027,6 +2170,14 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
         if (cells && typeof cells === 'object' && Object.keys(cells).some(k => String(cells[k] || '').trim())) return true;
       }
     }
+    const cp = e.choicePoint;
+    if (cp && typeof cp === 'object') {
+      if (Array.isArray(cp.hooks) && cp.hooks.some(x => String(x || '').trim())) return true;
+      for (const k of ['thoughts', 'feelings', 'strategies', 'works', 'fearPast',
+        'values', 'actions', 'goals', 'skills', 'problem', 'context']) {
+        if (String(cp[k] || '').trim()) return true;
+      }
+    }
     return false;
   }
 
@@ -2162,18 +2313,47 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
         if (!name) continue;
         const key = name.toLowerCase();
         if (!map.has(key)) {
-          map.set(key, { name, days: 0, doses: new Set(), effects: {}, dates: [] });
+          map.set(key, { name, days: 0, doses: new Set(), effects: {}, dates: [], dayDose: new Map() });
         }
         const rec = map.get(key);
         if (!seen.has(key)) { rec.days++; seen.add(key); }
         rec.dates.push(e.date);
-        if (m.dose) rec.doses.add(String(m.dose).trim());
+        const dose = m.dose ? String(m.dose).trim() : '';
+        if (dose) {
+          rec.doses.add(dose);
+          if (!rec.dayDose.has(e.date) || !rec.dayDose.get(e.date)) rec.dayDose.set(e.date, dose);
+        }
         if (m.effect) rec.effects[m.effect] = (rec.effects[m.effect] || 0) + 1;
       }
     }
     return Array.from(map.values())
-      .map(r => ({ name: r.name, days: r.days, doses: Array.from(r.doses), effects: r.effects, dates: r.dates }))
+      .map(r => ({
+        name: r.name,
+        days: r.days,
+        doses: Array.from(r.doses),
+        effects: r.effects,
+        dates: r.dates,
+        dayDose: Array.from(r.dayDose.entries()).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      }))
       .sort((a, b) => b.days - a.days);
+  }
+
+  /** Изменения дозы по дням: [{ date, from, to }] — только когда доза реально сменилась. */
+  function doseChangesOf(dayDose) {
+    const out = [];
+    let prev = null;
+    for (const [date, dose] of dayDose || []) {
+      if (!dose) continue;
+      if (prev && prev.dose !== dose) out.push({ date, from: prev.dose, to: dose });
+      prev = { date, dose };
+    }
+    return out.slice(-4);
+  }
+
+  /** Среднее настроение в окне [from, to] и число дней с оценкой. */
+  function moodWindow(entries, from, to) {
+    const vals = entries.filter(e => e.date >= from && e.date <= to && isNum(e.mood)).map(e => e.mood);
+    return { n: vals.length, avg: vals.length >= 3 ? U.avg(vals) : null };
   }
 
   /** Для каждого частого термина проверяем, не совпадает ли он с днями приёма конкретного лекарства. */
@@ -2245,6 +2425,10 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
   function period(days) {
     const entries = D.store.range(days);       // по возрастанию даты
     const filled = entries.filter(hasContent);
+    const fromDate = U.addDays(U.todayISO(), -(days - 1));
+    const toDate = U.todayISO();
+    const visits = (D.store.visits ? D.store.visits() : [])
+      .filter(v => v.date >= fromDate && v.date <= toDate);
 
     const moodVals = entries.map(e => e.mood).filter(isNum);
     const anxVals = entries.map(e => e.anxiety).filter(isNum);
@@ -2301,6 +2485,20 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     }).filter(b => b.n > 0);
 
     const meds = medsSummary(entries);
+    for (const m of meds) {
+      m.changes = doseChangesOf(m.dayDose).map(ch => {
+        const before = moodWindow(filled, U.addDays(ch.date, -7), U.addDays(ch.date, -1));
+        const after = moodWindow(filled, ch.date, U.addDays(ch.date, 6));
+        if (before.avg != null && after.avg != null) {
+          ch.moodBefore = before.avg;
+          ch.moodAfter = after.avg;
+          ch.beforeN = before.n;
+          ch.afterN = after.n;
+        }
+        return ch;
+      });
+      delete m.dayDose;
+    }
     const sideEffects = detectTerms(filled);
     attachMedLinks(filled, sideEffects, meds);
 
@@ -2374,6 +2572,24 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       }
     }
 
+    const choicePoints = [];
+    for (const e of entries) {
+      const cp = e.choicePoint;
+      if (!cp || typeof cp !== 'object' || Array.isArray(cp)) continue;
+      const row = {
+        date: e.date,
+        hooks: Array.isArray(cp.hooks) ? cp.hooks.map(x => String(x || '').trim()).filter(Boolean) : [],
+        works: String(cp.works || '').trim(),
+        fearPast: String(cp.fearPast || '').trim()
+      };
+      for (const k of ['thoughts', 'feelings', 'strategies', 'values', 'actions', 'goals', 'skills', 'problem', 'context']) {
+        row[k] = String(cp[k] || '').trim();
+      }
+      const hasAny = row.hooks.length || ['thoughts', 'feelings', 'strategies', 'works', 'fearPast',
+        'values', 'actions', 'goals', 'skills', 'problem', 'context'].some(k => row[k]);
+      if (hasAny) choicePoints.push(row);
+    }
+
     const diaryDays = entries.filter(e => e.diary && e.diary.trim()).length;
 
     // пропущенные дни внутри периода (от первой до последней записи)
@@ -2422,6 +2638,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       dreams: countDreams(entries),
       meds,
       sideEffects,
+      visits,
       goodMoments,
       goodDays: goodDaysSet.size,
       complaints,
@@ -2429,6 +2646,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       tags,
       moodNotes,
       triads,
+      choicePoints,
       userQuestions,
       diaryQuestions: extractDiaryQuestions(entries),
       diaryDays,
@@ -3403,6 +3621,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     // сохраняем id/дату создания; триада ведётся на отдельной вкладке
     if (cur.updatedAt) e.updatedAt = cur.updatedAt;
     if (cur.triad) e.triad = cur.triad;
+    if (cur.choicePoint) e.choicePoint = cur.choicePoint;
     // старые мягкие вопросы больше не показываются в форме, но их текст не теряем
     if (cur.anxietyThoughts) e.anxietyThoughts = cur.anxietyThoughts;
     if (cur.anxietyHelp) e.anxietyHelp = cur.anxietyHelp;
@@ -4155,6 +4374,53 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     act: [['openness', 'Открытость'], ['awareness', 'Осознанность'], ['action', 'Вовлечённость']]
   };
 
+  const CHOICE_LABELS = [
+    ['hooks', 'Что сажает на крючок'],
+    ['thoughts', 'ОТ · Мысли'],
+    ['feelings', 'ОТ · Чувства и ощущения'],
+    ['strategies', 'ОТ · Стратегии (что делаю, чтобы избежать)'],
+    ['works', 'ОТ · Работает в долгосрочной перспективе'],
+    ['fearPast', 'ОТ · Страх перед прошлым опытом'],
+    ['values', 'К · Ценности'],
+    ['actions', 'К · Ценностные действия'],
+    ['goals', 'К · Цели'],
+    ['skills', 'К · Навыки и сильные стороны'],
+    ['problem', 'Вызов / проблема'],
+    ['context', 'Ситуация / контекст']
+  ];
+
+  function choicePointValue(cp, key) {
+    if (key === 'hooks') return (cp.hooks || []).join(', ');
+    return cp[key] || '';
+  }
+
+  function choicePointsHtml(list) {
+    return (list || []).map(cp => {
+      const rows = [];
+      for (const [key, label] of CHOICE_LABELS) {
+        const val = choicePointValue(cp, key);
+        if (!val) continue;
+        rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>');
+      }
+      if (!rows.length) return '';
+      return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(cp.date) + '</div>' + rows.join('') + '</div>';
+    }).filter(Boolean).join('');
+  }
+
+  function visitsHtml(list) {
+    return '<div class="visit-rep-list">' + (list || []).map(v => {
+      const rows = [];
+      if (v.doctor) rows.push(['Врач', v.doctor]);
+      if (v.changes) rows.push(['Изменили', v.changes]);
+      if (v.said) rows.push(['Сказал', v.said]);
+      if (v.next) rows.push(['Дальше', v.next]);
+      if (!rows.length) return '';
+      return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(v.date) + '</div>' +
+        rows.map(([label, val]) => '<div class="triad-rep-row"><span class="triad-rep-label">' +
+          label + ':</span> ' + U.esc(val) + '</div>').join('') + '</div>';
+    }).filter(Boolean).join('') + '</div>';
+  }
+
   function triadsHtml(list) {
     return list.map(t => {
       const rows = [];
@@ -4209,6 +4475,32 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
       '<div class="card-body"><ul class="insight-list">' + a.links.map(l => '<li>' + U.esc(l) + '</li>').join('') + '</ul></div></div>';
+
+    const doseChangesAll = [];
+    for (const m of a.meds) {
+      for (const ch of m.changes || []) doseChangesAll.push({ med: m.name, ...ch });
+    }
+    if (doseChangesAll.length) {
+      html += '<div class="card"><div class="card-head"><span class="card-title">Лекарства: изменения доз</span>' +
+        '<span class="card-preview">' + doseChangesAll.length + '</span></div><div class="card-body">' +
+        '<ul class="insight-list">' + doseChangesAll.map(ch => {
+          let line = U.esc(ch.med) + ': ' + U.esc(ch.from) + ' → ' + U.esc(ch.to) + ' (по записям, с ' + U.fmtDate(ch.date) + ')';
+          if (ch.moodBefore != null && ch.moodAfter != null) {
+            line += ' — настроение до ' + U.num(ch.moodBefore) + '/10 (' + ch.beforeN + ' дн.), после ' +
+              U.num(ch.moodAfter) + '/10 (' + ch.afterN + ' дн.)';
+          }
+          return '<li>' + line + '</li>';
+        }).join('') + '</ul>' +
+        '<p class="hint">Дозы взяты из записей дня. Изменение настроения рядом со сменой дозы — не доказательство причины: так бывает и само по себе. Обсуди это с врачом.</p>' +
+        '</div></div>';
+    }
+
+    if (a.visits && a.visits.length) {
+      html += '<details class="card"><summary><span class="card-title">Приёмы у врача</span>' +
+        '<span class="card-preview">' + a.visits.length + '</span></summary><div class="card-body">' +
+        visitsHtml(a.visits) +
+        '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></details>';
+    }
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Вопросы к врачу</span>' +
       '<span class="card-preview">' + a.questions.length + '</span></div><div class="card-body">';
@@ -4417,6 +4709,13 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     if (a.n === 0) {
       html += '<div class="empty"><div class="empty-ico">🗒️</div><h2>Пока нечего показать</h2>' +
         '<p>Заполни хотя бы несколько дней, и отчёт соберётся сам.</p></div>';
+      if (a.visits && a.visits.length) {
+        html += '<div class="card"><div class="card-head"><span class="card-title">Приёмы у врача</span>' +
+          '<span class="card-preview">' + a.visits.length + '</span></div><div class="card-body">' +
+          visitsHtml(a.visits) +
+          '<p class="hint">Записей дней пока нет, поэтому в отчёт попали только приёмы.</p>' +
+          '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
+      }
       container.innerHTML = html;
       bind(container, signal);
       return;
@@ -4428,6 +4727,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       '<button type="button" class="btn primary" id="btnPrint">Печать / PDF</button>' +
       '<button type="button" class="btn" id="btnShare">Поделиться</button>' +
       '<button type="button" class="btn" id="btnCopy">Копировать</button>' +
+      '<button type="button" class="btn" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>';
 
     if (compact) {
@@ -4492,11 +4792,30 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     }
 
     if (a.meds.length) {
+      const changes = [];
+      for (const m of a.meds) {
+        for (const ch of m.changes || []) {
+          let line = U.esc(m.name) + ': ' + U.esc(ch.from) + ' → ' + U.esc(ch.to) + ' (по записям, с ' + U.fmtDate(ch.date) + ')';
+          if (ch.moodBefore != null && ch.moodAfter != null) {
+            line += '. Настроение до смены в среднем ' + U.num(ch.moodBefore) + '/10 (' + ch.beforeN +
+              ' ' + U.plural(ch.beforeN, 'день', 'дня', 'дней') + '), после — ' + U.num(ch.moodAfter) + '/10 (' +
+              ch.afterN + ' ' + U.plural(ch.afterN, 'день', 'дня', 'дней') + ')';
+          }
+          changes.push(line);
+        }
+      }
       html += '<div class="rep-block"><h2>Лекарства</h2><table class="tbl">' +
         '<thead><tr><th>Препарат</th><th>Дней</th><th>Дозы</th></tr></thead><tbody>' +
         a.meds.map(m => '<tr><td>' + U.esc(m.name) + '</td><td>' + m.days + '</td><td>' +
           U.esc(m.doses.join(', ') || '—') + '</td></tr>').join('') +
-        '</tbody></table></div>';
+        '</tbody></table>' +
+        (changes.length ? '<p class="rep-note">Изменения доз: ' + changes.join('; ') +
+          '. Это наблюдение, а не доказательство причины — обсуди с врачом.</p>' : '') +
+        '</div>';
+    }
+
+    if (a.visits && a.visits.length) {
+      html += '<div class="rep-block"><h2>Приёмы у врача</h2>' + visitsHtml(a.visits) + '</div>';
     }
 
     if ((a.complaints && a.complaints.length) || (a.complaintNotes && a.complaintNotes.length)) {
@@ -4526,6 +4845,12 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 
     if (a.triads && a.triads.length) {
       html += '<div class="rep-block"><h2>Триада (КПТ / АСТ)</h2>' + triadsHtml(a.triads) + '</div>';
+    }
+
+    if (a.choicePoints && a.choicePoints.length) {
+      html += '<div class="rep-block"><h2>Точка выбора</h2>' +
+        '<p class="rep-note">Куда я двигаюсь: ОТ — от жизни, которой хочу жить, или К — к ней.</p>' +
+        choicePointsHtml(a.choicePoints) + '</div>';
     }
 
     if (a.questions.length) {
@@ -4593,7 +4918,27 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     }
     if (a.meds.length) {
       L.push('ЛЕКАРСТВА:');
-      for (const m of a.meds) L.push('— ' + m.name + ': ' + m.days + ' дн.' + (m.doses.length ? ', дозы ' + m.doses.join(', ') : ''));
+      for (const m of a.meds) {
+        L.push('— ' + m.name + ': ' + m.days + ' дн.' + (m.doses.length ? ', дозы ' + m.doses.join(', ') : ''));
+        for (const ch of m.changes || []) {
+          let line = '  смена дозы: ' + ch.from + ' → ' + ch.to + ' (по записям, с ' + U.fmtDateShort(ch.date) + ')';
+          if (ch.moodBefore != null && ch.moodAfter != null) {
+            line += '; настроение до ' + U.num(ch.moodBefore) + '/10 (' + ch.beforeN + ' дн.), после ' +
+              U.num(ch.moodAfter) + '/10 (' + ch.afterN + ' дн.)';
+          }
+          L.push(line);
+        }
+      }
+      L.push('');
+    }
+    if (a.visits && a.visits.length) {
+      L.push('ПРИЁМЫ У ВРАЧА:');
+      for (const v of a.visits) {
+        L.push('— ' + U.fmtDate(v.date) + (v.doctor ? ', врач: ' + v.doctor : ''));
+        if (v.changes) L.push('  изменили: ' + v.changes);
+        if (v.said) L.push('  сказал: ' + v.said);
+        if (v.next) L.push('  дальше: ' + v.next);
+      }
       L.push('');
     }
     if (a.sideEffects.length) {
@@ -4628,6 +4973,17 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     if (a.questions.length) {
       L.push('ВОПРОСЫ К ВРАЧУ:');
       a.questions.forEach((q, i) => L.push((i + 1) + '. ' + q.text));
+      L.push('');
+    }
+    if (a.choicePoints && a.choicePoints.length) {
+      L.push('ТОЧКА ВЫБОРА (ОТ / К):');
+      for (const cp of a.choicePoints) {
+        L.push('— ' + U.fmtDate(cp.date));
+        for (const [key, label] of CHOICE_LABELS) {
+          const val = choicePointValue(cp, key);
+          if (val) L.push('  ' + label + ': ' + val);
+        }
+      }
       L.push('');
     }
     L.push('Собрано в приложении «Дневник состояния». Не является медицинским заключением.');
@@ -4760,6 +5116,125 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 
 </script>
 <script>
+/* Экран «Приёмы у врача»: что изменили в лечении, что сказал врач, следующие шаги. */
+(function () {
+  'use strict';
+  const D = (window.D = window.D || {});
+  const U = D.util;
+  const S = () => D.store;
+
+  function visitRowHtml(v) {
+    return '<div class="visit-card" data-visit-id="' + U.esc(v.id) + '">' +
+      '<div class="visit-head">' +
+      '<label class="field visit-date"><span>Дата</span>' +
+      '<input type="date" class="inp" data-vfield="date" value="' + U.esc(v.date) + '"></label>' +
+      '<span class="savestate" data-visit-state></span>' +
+      '<button type="button" class="row-del" data-visit-del aria-label="Удалить приём">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      '</button></div>' +
+      '<label class="field"><span>Врач</span>' +
+      '<input class="inp" data-vfield="doctor" placeholder="Психиатр, Иванов И. И." value="' + U.esc(v.doctor) + '"></label>' +
+      '<label class="field"><span>Что изменили</span>' +
+      '<textarea class="inp ta" rows="2" data-vfield="changes" placeholder="Например: увеличили дозу, добавили препарат…">' +
+      U.esc(v.changes) + '</textarea></label>' +
+      '<label class="field"><span>Что сказал врач</span>' +
+      '<textarea class="inp ta" rows="2" data-vfield="said" placeholder="Например: продолжить ещё месяц, сдать анализы…">' +
+      U.esc(v.said) + '</textarea></label>' +
+      '<label class="field"><span>Следующие шаги</span>' +
+      '<textarea class="inp ta" rows="2" data-vfield="next" placeholder="Например: контрольный приём через 4 недели…">' +
+      U.esc(v.next) + '</textarea></label>' +
+      '</div>';
+  }
+
+  function render(container, signal) {
+    const visits = S().visits();
+    let html = '<div class="view-head"><h1>Приёмы у врача</h1>' +
+      '<p class="sub">Короткая запись о приёме: что изменили в лечении, что сказал врач и что делать дальше. Сохраняется само, как только печатаешь. Всё попадает в отчёт для врача. Это не медицинский документ — обычная заметка для себя.</p></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Записи о приёмах</span>' +
+      '<span class="card-preview">' + (visits.length ? visits.length : 'пока пусто') + '</span></div>' +
+      '<div class="card-body">' +
+      '<button type="button" class="btn primary add-btn" data-visit-add>+ Добавить приём</button>' +
+      (visits.length ? visits.map(visitRowHtml).join('') :
+        '<p class="hint">Добавь приём после визита к врачу — потом легче вспомнить, что меняли и почему.</p>') +
+      '</div></div>';
+
+    container.innerHTML = html;
+    bind(container, signal);
+  }
+
+  function readRow(card) {
+    const v = { id: card.getAttribute('data-visit-id'), date: '', doctor: '', changes: '', said: '', next: '' };
+    card.querySelectorAll('[data-vfield]').forEach(el => {
+      v[el.getAttribute('data-vfield')] = el.value;
+    });
+    return v;
+  }
+
+  function saveRow(card) {
+    const ok = S().saveVisit(readRow(card));
+    const st = card.querySelector('[data-visit-state]');
+    if (st) {
+      if (!ok) st.textContent = 'Заполни поля';
+      else st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    }
+    updateCount(card);
+  }
+
+  function updateCount(node) {
+    const host = node && node.closest ? node.closest('.view, #view') || document : document;
+    const pv = host.querySelector('.card-head .card-preview');
+    if (!pv) return;
+    const n = S().visits().length;
+    pv.textContent = n ? String(n) : 'пока пусто';
+  }
+
+  function bind(container, signal) {
+    container.addEventListener('click', ev => {
+      const add = ev.target.closest('[data-visit-add]');
+      if (add) {
+        const card = document.createElement('div');
+        card.innerHTML = visitRowHtml(D.data.blankVisit(U.todayISO()));
+        const el = card.firstElementChild;
+        const body = container.querySelector('.card-body');
+        // новая запись — сверху, как и в списке после перезагрузки
+        body.insertBefore(el, body.querySelector('[data-visit-add]').nextSibling);
+        const first = el.querySelector('[data-vfield="doctor"]');
+        if (first) first.focus();
+        const hint = container.querySelector('.card-body > .hint');
+        if (hint) hint.remove();
+        updateCount(container);
+        return;
+      }
+
+      const del = ev.target.closest('[data-visit-del]');
+      if (del) {
+        const card = del.closest('[data-visit-id]');
+        if (!card) return;
+        const id = card.getAttribute('data-visit-id');
+        if (id) S().deleteVisit(id);
+        card.remove();
+        updateCount(container);
+        D.toast('Приём удалён');
+        return;
+      }
+    }, { signal });
+
+    const onEdit = ev => {
+      if (!ev.target || !ev.target.matches || !ev.target.matches('[data-vfield]')) return;
+      const card = ev.target.closest('[data-visit-id]');
+      if (card) saveRow(card);
+    };
+    container.addEventListener('input', onEdit, { signal });
+    container.addEventListener('change', onEdit, { signal });
+  }
+
+  D.views = D.views || {};
+  D.views.visits = { render };
+})();
+
+</script>
+<script>
 /* Вкладка «Осознание»: разбор дня по триаде КПТ или АСТ. Данные хранятся в записи дня. */
 (function () {
   'use strict';
@@ -4792,11 +5267,98 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     act: 'Открытость → осознанность → вовлечённость. Не про «правильные» мысли, а про то, как замечать и действовать по ценностям.'
   };
 
+  const CHOICE_FIELDS = [
+    ['thoughts', 'Мысли', 'Что промелькнуло в голове?', 'Например: «Я не справлюсь», «Опять всё сломается»…'],
+    ['feelings', 'Чувства и ощущения', 'Что ты почувствовал(а) — в душе и в теле?', 'Тревога, стыд, пустота; напряжение в плечах, ком в горле…'],
+    ['strategies', 'Стратегии', 'Что ты делаешь, чтобы избежать этого опыта?', 'Откладываю, ухожу в телефон, молчу, спорю, пью…'],
+    ['values', 'Ценности', 'Каким человеком ты хочешь быть?', 'Например: честным, заботливым, смелым, спокойным…'],
+    ['actions', 'Ценностные действия', 'Что можно делать по этим ценностям — даже когда тяжело?', 'Позвонить близкому, выйти на прогулку, сказать «мне нужна помощь»…'],
+    ['goals', 'Цели', 'Куда ты хочешь прийти?', 'Маленькие и большие цели — как угодно…'],
+    ['skills', 'Навыки / сильные стороны', 'На что ты можешь опереться?', 'Что уже получается, чему научился(ась), кто поддерживает…'],
+    ['problem', 'Вызов / проблема', 'Что сейчас мешает двигаться к жизни, которой хочется?', 'Например: тревога перед людьми, нехватка денег, усталость…'],
+    ['context', 'Ситуация / контекст', 'Где, когда и с кем это происходит?', 'Например: на работе, вечером, когда остаюсь один(одна)…']
+  ];
+
+  const CHOICE_TEXT_KEYS = CHOICE_FIELDS.map(x => x[0]);
+
   function currentMode() {
     return S().settings().triadMode === 'act' ? 'act' : 'cbt';
   }
 
   function fieldId(mode, key) { return 'triad.' + mode + '.' + key; }
+
+  function choiceChips(selected) {
+    const sel = new Set(selected || []);
+    return '<div class="chips" data-choice-hooks>' + (D.data.choiceHooks || []).map(h =>
+      '<button type="button" class="chip' + (sel.has(h) ? ' is-on' : '') + '" data-choice-hook="' + U.esc(h) +
+      '" aria-pressed="' + sel.has(h) + '">' + U.esc(h) + '</button>'
+    ).join('') + '</div>';
+  }
+
+  function yesNoChips(name, value) {
+    return '<div class="chips choice-yn" data-choice-yn="' + name + '">' + ['да', 'нет'].map(v =>
+      '<button type="button" class="chip' + (value === v ? ' is-on' : '') + '" data-choice-yn-val="' + v + '">' +
+      (v === 'да' ? 'Да' : 'Нет') + '</button>'
+    ).join('') + '</div>';
+  }
+
+  function choiceStep(key, title, q, ph, value) {
+    return '<div class="triad-step">' +
+      '<div class="triad-step-head"><h3>' + U.esc(title) + '</h3></div>' +
+      (q ? '<div class="q">' + U.esc(q) + '</div>' : '') +
+      '<textarea class="inp ta" rows="2" data-choice-field="' + key + '" placeholder="' + U.esc(ph) + '">' +
+      U.esc(value || '') + '</textarea></div>';
+  }
+
+  function choiceFilled(cp) {
+    if (!cp) return 0;
+    let n = (cp.hooks || []).length;
+    for (const key of CHOICE_TEXT_KEYS.concat(['works', 'fearPast'])) if (String(cp[key] || '').trim()) n++;
+    return n;
+  }
+
+  function choicePointHtml(e) {
+    const cp = e.choicePoint || {};
+    const filled = choiceFilled(cp);
+    return '<details class="card choice-card"' + (filled ? ' open' : '') + '>' +
+      '<summary><span class="card-title">Точка выбора</span>' +
+      '<span class="card-preview">' + (filled ? 'заполнено: ' + filled : 'по желанию') + '</span></summary>' +
+      '<div class="card-body">' +
+      '<p class="hint">Куда я двигаюсь: <b>ОТ</b> — от жизни, которой хочу жить (избегание), или <b>К</b> — к ней (по ценностям). ' +
+      'Заполняй, что получается, — это не тест и не оценка.</p>' +
+
+      '<div class="choice-map" aria-hidden="true">' +
+      '<div class="choice-map-side"><span class="choice-map-arrow">←</span>' +
+      '<span class="choice-map-label">Сливаюсь</span></div>' +
+      '<div class="choice-map-center">Точка<br>выбора</div>' +
+      '<div class="choice-map-side is-right"><span class="choice-map-label">Расцепляюсь</span>' +
+      '<span class="choice-map-arrow">→</span></div>' +
+      '</div>' +
+
+      '<div class="choice-block"><div class="choice-block-head">ОТ · что уводит в сторону</div>' +
+      '<div class="triad-step"><div class="triad-step-head"><h3>Что сажает меня на крючок</h3></div>' +
+      '<div class="q">Что держит в ловушке?</div>' + choiceChips(cp.hooks) + '</div>' +
+      choiceStep('thoughts', 'Мысли', 'Что промелькнуло в голове?', 'Например: «Я не справлюсь»…', cp.thoughts) +
+      choiceStep('feelings', 'Чувства и ощущения', 'Что ты почувствовал(а) — в душе и в теле?', 'Тревога, стыд, напряжение в плечах…', cp.feelings) +
+      choiceStep('strategies', 'Стратегии', 'Что ты делаешь, чтобы избежать этого опыта?', 'Откладываю, ухожу в телефон, молчу…', cp.strategies) +
+      '<div class="triad-step"><div class="triad-step-head"><h3>Работает ли это в долгосрочной перспективе?</h3></div>' +
+      yesNoChips('works', cp.works) + '</div>' +
+      '<div class="triad-step"><div class="triad-step-head"><h3>Есть страх перед прошлым неприятным опытом?</h3></div>' +
+      yesNoChips('fearPast', cp.fearPast) + '</div>' +
+      '</div>' +
+
+      '<div class="choice-block"><div class="choice-block-head">К · к жизни, которой хочу жить</div>' +
+      choiceStep('values', 'Ценности', 'Каким человеком ты хочешь быть?', 'Честным, заботливым, смелым…', cp.values) +
+      choiceStep('actions', 'Ценностные действия', 'Что можно делать по этим ценностям — даже когда тяжело?', 'Позвонить близкому, выйти на прогулку…', cp.actions) +
+      choiceStep('goals', 'Цели', 'Куда ты хочешь прийти?', 'Маленькие и большие цели…', cp.goals) +
+      choiceStep('skills', 'Навыки / сильные стороны', 'На что ты можешь опереться?', 'Что уже получается, кто поддерживает…', cp.skills) +
+      choiceStep('problem', 'Вызов / проблема', 'Что сейчас мешает двигаться к жизни, которой хочется?', 'Тревога перед людьми, усталость…', cp.problem) +
+      choiceStep('context', 'Ситуация / контекст', 'Где, когда и с кем это происходит?', 'На работе, вечером, когда остаюсь один(одна)…', cp.context) +
+      '</div>' +
+
+      '<p class="hint">Сохраняется в записи дня и попадает в отчёт для врача.</p>' +
+      '</div></details>';
+  }
 
   function daySummaryHtml(e, date) {
     const bits = [];
@@ -4908,7 +5470,9 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       '<div class="card"><div class="card-head"><span class="card-title">' + MODE_TITLES[mode] + '</span></div>' +
       '<div class="card-body triad-steps" data-triad-form>' + fields +
       '<p class="hint">Заполняй своими словами. Достаточно одного-двух пунктов — и уже видно, где можно что-то изменить. Триада сохраняется в записи дня и попадает в отчёт для врача.</p>' +
-      '</div></div>';
+      '</div></div>' +
+
+      choicePointHtml(e);
 
     container.innerHTML = html;
     bind(container, date, signal);
@@ -4929,6 +5493,33 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
   }
 
+  function saveChoice(container, date) {
+    const e = S().entry(date);
+    const cp = e.choicePoint || {};
+    container.querySelectorAll('[data-choice-field]').forEach(el => {
+      const key = el.getAttribute('data-choice-field');
+      if (key && CHOICE_TEXT_KEYS.includes(key)) cp[key] = el.value;
+    });
+    cp.hooks = Array.from(container.querySelectorAll('[data-choice-hook].is-on'))
+      .map(b => b.getAttribute('data-choice-hook')).filter(Boolean);
+    for (const name of ['works', 'fearPast']) {
+      const on = container.querySelector('[data-choice-yn="' + name + '"] .chip.is-on');
+      cp[name] = on ? on.getAttribute('data-choice-yn-val') : '';
+    }
+    e.choicePoint = cp;
+    if (D.analyze.hasContent(e)) S().setEntry(e);
+    else S().deleteEntry(date);
+    const n = choiceFilled(cp);
+    const card = container.querySelector('details.choice-card');
+    if (card) {
+      const pv = card.querySelector('.card-preview');
+      if (pv) pv.textContent = n ? 'заполнено: ' + n : 'по желанию';
+      if (n) card.setAttribute('open', '');
+    }
+    const st = container.querySelector('[data-triad-save]');
+    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+  }
+
   function bind(container, date, signal) {
     container.addEventListener('click', ev => {
       const modeBtn = ev.target.closest('[data-triad-mode]');
@@ -4938,6 +5529,28 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
         S().settings().triadMode = mode;
         S().save();
         D.rerender();
+        return;
+      }
+
+      const hook = ev.target.closest('[data-choice-hook]');
+      if (hook) {
+        const on = !hook.classList.contains('is-on');
+        hook.classList.toggle('is-on', on);
+        hook.setAttribute('aria-pressed', on ? 'true' : 'false');
+        saveChoice(container, date);
+        return;
+      }
+
+      const yn = ev.target.closest('[data-choice-yn-val]');
+      if (yn) {
+        const group = yn.closest('[data-choice-yn]');
+        if (!group) return;
+        group.querySelectorAll('.chip').forEach(b => {
+          const on = b === yn;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        saveChoice(container, date);
         return;
       }
 
@@ -4960,7 +5573,9 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     }, { signal });
 
     const onEdit = ev => {
-      if (ev.target && ev.target.matches && ev.target.matches('[data-triad-field]')) saveTriad(container, date);
+      if (!ev.target || !ev.target.matches) return;
+      if (ev.target.matches('[data-triad-field]')) saveTriad(container, date);
+      else if (ev.target.matches('[data-choice-field]')) saveChoice(container, date);
     };
     container.addEventListener('input', onEdit, { signal });
     container.addEventListener('change', onEdit, { signal });
@@ -5085,6 +5700,11 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
         '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
         '</div>').join('') + '</div>' +
       '<button type="button" class="add-btn" id="addMed">+ Добавить лекарство</button></div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Приёмы у врача</span>' +
+      '<span class="card-preview">' + D.store.visits().length + '</span></div><div class="card-body">' +
+      '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
+      '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +
       '<div class="card-body"><div class="chips" data-theme-group>' +
@@ -5449,6 +6069,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
       triad: () => D.views.triad.render(view, signal, r.params[0] || U.todayISO()),
       analysis: () => D.views.analysis.render(view, signal),
       report: () => D.views.report.render(view, signal),
+      visits: () => D.views.visits.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
     };
 
@@ -5462,7 +6083,7 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
     window.scrollTo(0, 0);
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
-      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', settings: 'Настройки'
+      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', visits: 'Приёмы у врача', settings: 'Настройки'
     })[name] + ' · Дневник состояния';
   }
 

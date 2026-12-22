@@ -66,6 +66,7 @@
       triad: () => D.views.triad.render(view, signal, r.params[0] || U.todayISO()),
       analysis: () => D.views.analysis.render(view, signal),
       report: () => D.views.report.render(view, signal),
+      visits: () => D.views.visits.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
     };
 
@@ -79,7 +80,7 @@
     window.scrollTo(0, 0);
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
-      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', settings: 'Настройки'
+      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', visits: 'Приёмы у врача', settings: 'Настройки'
     })[name] + ' · Дневник состояния';
   }
 
