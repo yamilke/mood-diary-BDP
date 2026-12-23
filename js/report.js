@@ -187,6 +187,84 @@
     }).filter(Boolean).join('') + '</div>';
   }
 
+  /** Даты-якоря: нажатие открывает запись за этот день. */
+  function linkDatesHtml(dates, limit) {
+    const list = (dates || []).filter(d => U.isISODate(d));
+    if (!list.length) return '';
+    const lim = limit || 4;
+    const shown = list.slice(0, lim);
+    const rest = list.length - shown.length;
+    return ' <span class="link-dates">' + shown.map(d =>
+      '<button type="button" class="link-date" data-goto="#/entry/' + d + '" title="Открыть запись за ' +
+      U.esc(U.fmtDate(d)) + '">' + U.esc(U.fmtDateShort(d)) + '</button>').join('') +
+      (rest > 0 ? '<span class="link-more">+' + rest + '</span>' : '') + '</span>';
+  }
+
+  function linkItemsHtml(a, limit) {
+    const items = a && a.linkItems && a.linkItems.length
+      ? a.linkItems
+      : ((a && a.links) || []).map(text => ({ text, dates: [] }));
+    const lim = limit == null ? items.length : limit;
+    return '<ul class="insight-list">' + items.map((it, i) =>
+      '<li' + (i >= lim ? ' data-more-item hidden' : '') + '>' +
+      U.esc(it.text || String(it)) + linkDatesHtml(it.dates || [], 4) + '</li>').join('') + '</ul>';
+  }
+
+  /** Кнопка «Показать ещё» для свёрнутых длинных списков в «Анализе». */
+  function moreBtn(label) {
+    return '<button type="button" class="more-btn" data-more-toggle data-more-label="' + U.esc(label) +
+      '" aria-expanded="false">' + U.esc(label) + '</button>';
+  }
+
+  /** «Что помогало»: хорошие моменты и старые ответы «что могло бы помочь». */
+  function helpsHtml(list) {
+    return '<ul class="good-list helps-list">' + (list || []).map(h =>
+      '<li>' + (h.starred ? '<span class="good-star-mark" aria-label="Выделено">★</span>' : '') +
+      U.esc(h.text) +
+      (h.days > 1 ? ' <span class="help-days">· ' + h.days + ' ' + U.plural(h.days, 'день', 'дня', 'дней') + '</span>' : '') +
+      linkDatesHtml(h.dates, 3) + '</li>').join('') + '</ul>';
+  }
+
+  function helpsReportHtml(list) {
+    return '<ul class="good-list">' + (list || []).map(h =>
+      '<li>' + (h.starred ? '<span class="good-star-mark" aria-label="Выделено">★</span>' : '') +
+      U.esc(h.text) +
+      (h.dates && h.dates.length
+        ? ' <span class="good-date">' + h.dates.map(d => U.fmtDateShort(d)).join(', ') +
+          (h.days > 1 ? ' · ' + h.days + ' ' + U.plural(h.days, 'день', 'дня', 'дней') : '') + '</span>'
+        : '') + '</li>').join('') + '</ul>';
+  }
+
+  function getPlan() {
+    try {
+      return D.store && D.store.plan ? D.store.plan() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** План на трудный момент для полного отчёта. */
+  function planReportHtml(plan) {
+    if (!plan || !(D.data && D.data.planHasContent && D.data.planHasContent(plan))) return '';
+    const rows = [];
+    const add = (label, val) => {
+      const s = String(val || '').trim();
+      if (s) rows.push([label, s]);
+    };
+    add('Ранние признаки', plan.signs);
+    add('Что помогает', plan.helps);
+    add('Что не помогает', plan.notHelps);
+    add('Убрать подальше', plan.remove);
+    if (plan.phrases && plan.phrases.length) add('Мои фразы', plan.phrases.join(' · '));
+    if (plan.contacts && plan.contacts.length) {
+      const list = plan.contacts.map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
+      if (list.length) add('Кому позвонить', list.join('; '));
+    }
+    if (!rows.length) return '';
+    return rows.map(([label, val]) =>
+      '<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>').join('');
+  }
+
   function triadsHtml(list) {
     return list.map(t => {
       const rows = [];
@@ -225,7 +303,7 @@
         '<div class="card-body">' + a.warnings.map(w => '<p>' + U.esc(w) + '</p>').join('') + '</div></div>';
     }
 
-    html += '<div class="stat-grid">' +
+    html += '<div class="stat-grid analysis-stats">' +
       stat('Настроение', a.mood.avg, '/10', moodTone(a.mood.avg)) +
       stat('Тревога', a.anxiety.avg, '/10', anxTone(a.anxiety.avg)) +
       stat('Сон', a.sleep.avg, ' ч', '') +
@@ -239,8 +317,12 @@
         '<p class="hint">Отмечено тобой в разделе «Дополнительно» — обязательно расскажи врачу.</p></div></div>';
     }
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
-      '<div class="card-body"><ul class="insight-list">' + a.links.map(l => '<li>' + U.esc(l) + '</li>').join('') + '</ul></div></div>';
+    const linksAll = (a.linkItems && a.linkItems.length) ? a.linkItems : ((a.links || []).map(text => ({ text, dates: [] })));
+    const linkHidden = Math.max(0, linksAll.length - 2);
+    html += '<div class="card" data-more-group="links"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
+      '<div class="card-body">' + linkItemsHtml(a, 2) +
+      (linkHidden ? moreBtn('Показать ещё ' + linkHidden) : '') +
+      '<p class="hint">Нажми на дату — откроется запись этого дня.</p></div></div>';
 
     const doseChangesAll = [];
     for (const m of a.meds) {
@@ -268,30 +350,44 @@
         '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></details>';
     }
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Вопросы к врачу</span>' +
-      '<span class="card-preview">' + a.questions.length + '</span></div><div class="card-body">';
-    if (!a.questions.length) {
+    const Q_LIMIT = 2;
+    let qHidden = 0;
+    html += '<div class="card" data-more-group="questions"><div class="card-head"><span class="card-title">Вопросы к врачу</span>' +
+      '<span class="card-preview">' + (a.questions.length + (a.diaryQuestions ? a.diaryQuestions.length : 0)) + '</span></div><div class="card-body">';
+    if (!a.questions.length && !(a.diaryQuestions && a.diaryQuestions.length)) {
       html += '<p class="hint">Пока нет вопросов. Они появятся из данных, а свои можно добавить в записи дня.</p>';
     } else {
-      html += '<ul class="q-list">' + a.questions.map((q, i) =>
-        '<li class="q-item' + (q.auto ? ' is-auto' : '') + '">' +
-        '<span class="q-text">' + U.esc(q.text) + '</span>' +
-        (q.auto ? '<button type="button" class="q-add" data-qadd="' + i + '" title="Добавить в вопросы">+</button>' : '') +
-        (q.auto && !q.urgent ? '<button type="button" class="q-hide" data-qhide="' + i + '" title="Больше не показывать">×</button>' : '') +
-        '</li>').join('') + '</ul>';
-      html += '<p class="hint">«+» добавляет вопрос в список вопросов на сегодня — его будет видно в отчёте. «×» скрывает вопрос, его можно вернуть в настройках.</p>';
-    }
-    if (a.diaryQuestions && a.diaryQuestions.length) {
-      html += '<div class="q-sub">Вопросы из дневника</div><ul class="q-list">' +
-        a.diaryQuestions.map((q, i) =>
-          '<li class="q-item is-diary"><span class="q-text">' + U.esc(q.text) +
-          ' <span class="q-from">' + U.fmtDateShort(q.date) + '</span></span>' +
-          '<button type="button" class="q-add" data-qadd-diary="' + i + '" title="Добавить в вопросы">+</button></li>').join('') +
-        '</ul>';
+      if (a.questions.length) {
+        html += '<ul class="q-list">' + a.questions.map((q, i) => {
+          const extra = i >= Q_LIMIT;
+          if (extra) qHidden++;
+          return '<li class="q-item' + (q.auto ? ' is-auto' : '') + '"' + (extra ? ' data-more-item hidden' : '') + '>' +
+            '<span class="q-text">' + U.esc(q.text) + '</span>' +
+            (q.auto ? '<button type="button" class="q-add" data-qadd="' + i + '" title="Добавить в вопросы">+</button>' : '') +
+            (q.auto && !q.urgent ? '<button type="button" class="q-hide" data-qhide="' + i + '" title="Больше не показывать">×</button>' : '') +
+            '</li>';
+        }).join('') + '</ul>';
+      }
+      const diaryOffset = a.questions.length;
+      if (a.diaryQuestions && a.diaryQuestions.length) {
+        html += '<div class="q-sub">Вопросы из дневника</div><ul class="q-list">' +
+          a.diaryQuestions.map((q, i) => {
+            const extra = diaryOffset + i >= Q_LIMIT;
+            if (extra) qHidden++;
+            return '<li class="q-item is-diary"' + (extra ? ' data-more-item hidden' : '') + '>' +
+              '<span class="q-text">' + U.esc(q.text) +
+              ' <span class="q-from">' + U.fmtDateShort(q.date) + '</span></span>' +
+              '<button type="button" class="q-add" data-qadd-diary="' + i + '" title="Добавить в вопросы">+</button></li>';
+          }).join('') + '</ul>';
+      }
+      if (qHidden) {
+        html += moreBtn('Показать ещё ' + qHidden + ' ' + U.plural(qHidden, 'вопрос', 'вопроса', 'вопросов'));
+      }
+      html += '<p class="hint">«+» — добавить вопрос в отчёт, «×» — скрыть.</p>';
     }
     html += '</div></div>';
 
-    // компактные графики в одной карточке
+    // компактные графики в свёрнутой карточке
     const mins = [];
     if (a.mood.n) mins.push(mini('Настроение', U.num(a.mood.avg) + '/10',
       chart(daySeries(a, e => e.mood), { min: 0, max: 10, tone: moodTone })));
@@ -300,9 +396,10 @@
     if (a.sleep.n) mins.push(mini('Сон', U.num(a.sleep.avg) + ' ч',
       chart(daySeries(a, e => D.analyze.sleepHoursOf(e)), { min: 0, max: 12, target: 7, targetLabel: '7 ч' })));
     if (mins.length) {
-      html += '<div class="card"><div class="card-head"><span class="card-title">Динамика</span>' +
-        '<span class="card-preview">за ' + currentPeriod() + ' дн.</span></div>' +
-        '<div class="card-body"><div class="mini-list">' + mins.join('') + '</div></div></div>';
+      html += '<details class="card"><summary><span class="card-title">Динамика</span>' +
+        '<span class="card-preview">' + mins.length + ' ' + U.plural(mins.length, 'график', 'графика', 'графиков') +
+        ' · за ' + currentPeriod() + ' дн.</span></summary>' +
+        '<div class="card-body"><div class="mini-list">' + mins.join('') + '</div></div></details>';
     }
 
     if (a.sideEffects.length) {
@@ -338,6 +435,13 @@
         '<span class="card-preview">' + a.goodMoments.length + (starred ? ' · ★ ' + starred : '') + '</span></summary>' +
         '<div class="card-body">' + goodMomentsHtml(sortedGoodMoments(a.goodMoments), 12) +
         '<p class="hint">★ — моменты, которые ты выделил(а) как особенно важные.</p></div></details>';
+    }
+
+    if (a.helps && a.helps.length) {
+      html += '<details class="card"><summary><span class="card-title">Что помогало</span>' +
+        '<span class="card-preview">' + a.helps.length + '</span></summary>' +
+        '<div class="card-body">' + helpsHtml(a.helps) +
+        '<p class="hint">Твои хорошие моменты и ответы «что могло бы помочь» за период, без повторов. Это не лечение и не доказательство — просто то, что стоит помнить и обсудить с врачом.</p></div></details>';
     }
 
     container.innerHTML = html;
@@ -598,8 +702,9 @@
     }
 
     if (a.links.length) {
+      const items = a.linkItems && a.linkItems.length ? a.linkItems : a.links.map(text => ({ text }));
       html += '<div class="rep-block"><h2>Возможные связи</h2><ul class="insight-list">' +
-        a.links.map(l => '<li>' + U.esc(l) + '</li>').join('') + '</ul></div>';
+        items.map(it => '<li>' + U.esc(it.text) + '</li>').join('') + '</ul></div>';
     }
 
     if (a.goodMoments.length) {
@@ -607,6 +712,11 @@
       html += '<div class="rep-block"><h2>Хорошие моменты</h2>' +
         (starred ? '<p class="rep-note">★ — особенно важные моменты (' + starred + ').</p>' : '') +
         goodMomentsHtml(sortedGoodMoments(a.goodMoments), 30) + '</div>';
+    }
+
+    if (a.helps && a.helps.length) {
+      html += '<div class="rep-block"><h2>Что помогало</h2>' + helpsReportHtml(a.helps) +
+        '<p class="rep-note">Из хороших моментов и ответов в записях за период, без повторов.</p></div>';
     }
 
     if (a.triads && a.triads.length) {
@@ -617,6 +727,13 @@
       html += '<div class="rep-block"><h2>Точка выбора</h2>' +
         '<p class="rep-note">Куда я двигаюсь: ОТ — от жизни, которой хочу жить, или К — к ней.</p>' +
         choicePointsHtml(a.choicePoints) + '</div>';
+    }
+
+    const planData = getPlan();
+    const planBody = planReportHtml(planData);
+    if (planBody) {
+      html += '<div class="rep-block"><h2>План на трудный момент</h2>' + planBody +
+        '<p class="rep-note">Заполнен самим(ой) участником(цей) заранее — что помогает и кому звонить в трудный момент.</p></div>';
     }
 
     if (a.questions.length) {
@@ -723,6 +840,33 @@
       }
       L.push('');
     }
+    if (a.helps && a.helps.length) {
+      L.push('ЧТО ПОМОГАЛО:');
+      for (const h of a.helps) {
+        L.push('— ' + (h.starred ? '★ ' : '') + h.text +
+          (h.dates && h.dates.length ? ' (' + h.dates.map(d => U.fmtDateShort(d)).join(', ') +
+            (h.days > 1 ? '; ' + h.days + ' ' + U.plural(h.days, 'день', 'дня', 'дней') : '') + ')' : ''));
+      }
+      L.push('');
+    }
+    const planText = getPlan();
+    if (planText && D.data && D.data.planHasContent && D.data.planHasContent(planText)) {
+      L.push('ПЛАН НА ТРУДНЫЙ МОМЕНТ:');
+      const pRows = [
+        ['Ранние признаки', planText.signs],
+        ['Что помогает', planText.helps],
+        ['Что не помогает', planText.notHelps],
+        ['Убрать подальше', planText.remove]
+      ];
+      for (const [label, val] of pRows) {
+        const s2 = String(val || '').trim();
+        if (s2) L.push('— ' + label + ': ' + s2);
+      }
+      if (planText.phrases && planText.phrases.length) L.push('— Мои фразы: ' + planText.phrases.join(' · '));
+      const contacts = (planText.contacts || []).map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
+      if (contacts.length) L.push('— Кому позвонить: ' + contacts.join('; '));
+      L.push('');
+    }
     if (a.triads && a.triads.length) {
       L.push('ТРИАДА (КПТ / АСТ):');
       for (const t of a.triads) {
@@ -794,6 +938,17 @@
 
   function bind(container, signal) {
     container.addEventListener('click', async ev => {
+      const moreToggle = ev.target.closest('[data-more-toggle]');
+      if (moreToggle) {
+        const box = moreToggle.closest('[data-more-group]');
+        const items = box ? box.querySelectorAll('[data-more-item]') : [];
+        const expand = moreToggle.getAttribute('aria-expanded') !== 'true';
+        items.forEach(el => { el.hidden = !expand; });
+        moreToggle.setAttribute('aria-expanded', expand ? 'true' : 'false');
+        moreToggle.textContent = expand ? 'Свернуть' : moreToggle.getAttribute('data-more-label');
+        return;
+      }
+
       const p = ev.target.closest('[data-period]');
       if (p) {
         setPeriod(parseInt(p.getAttribute('data-period'), 10));

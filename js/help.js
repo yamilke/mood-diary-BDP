@@ -1,0 +1,361 @@
+/* Экран «Стало тяжело»: быстрая помощь — дыхание, заземление, свои слова и контакты. */
+(function () {
+  'use strict';
+  const D = (window.D = window.D || {});
+  const U = D.util;
+  const S = () => D.store;
+
+  const PHASES = [
+    { key: 'in', label: 'Вдох', sec: 4 },
+    { key: 'hold1', label: 'Задержка', sec: 4 },
+    { key: 'out', label: 'Выдох', sec: 4 },
+    { key: 'hold2', label: 'Задержка', sec: 4 }
+  ];
+
+  const GROUND = [
+    { n: 5, text: 'вещей, которые видишь', ph: 'Например: лампа, окно, чашка…', many: '5 вещей, которые видишь' },
+    { n: 4, text: 'вещи, которые можешь потрогать', ph: 'Например: прохладный стол, край одеяла…', many: '4 вещи, которые можешь потрогать' },
+    { n: 3, text: 'звука, которые слышишь', ph: 'Например: шум улицы, своё дыхание…', many: '3 звука, которые слышишь' },
+    { n: 2, text: 'запаха, которые чувствуешь', ph: 'Например: кофе, свежий воздух…', many: '2 запаха, которые чувствуешь' },
+    { n: 1, text: 'вкус, который чувствуешь', ph: 'Например: вода, чай…', many: '1 вкус, который чувствуешь' }
+  ];
+
+  let breathMinutes = 1;
+
+  function phoneHref(phone) {
+    return 'tel:' + String(phone || '').replace(/[^\d+]/g, '');
+  }
+
+  function trimText(v) {
+    return String(v == null ? '' : v).trim();
+  }
+
+  function planHasContent(p) {
+    return !!(D.data && D.data.planHasContent ? D.data.planHasContent(p) : false);
+  }
+
+  function phrasesHtml(plan) {
+    if (!plan.phrases || !plan.phrases.length) return '';
+    return plan.phrases.map((p, i) =>
+      '<div class="help-phrase-row"><span class="help-phrase-text">' + U.esc(p) + '</span>' +
+      '<button type="button" class="mini-btn" data-phrase-del="' + i + '">убрать</button></div>').join('');
+  }
+
+  function planHtml(plan) {
+    if (!planHasContent(plan)) {
+      return '<p class="hint">План пока пустой. Заполни его заранее: что помогает, что убрать подальше и кому позвонить.</p>' +
+        '<button type="button" class="btn" data-goto="#/plan">Заполнить план</button>';
+    }
+    const blocks = [];
+    const add = (title, text) => {
+      if (trimText(text)) blocks.push('<div class="help-block"><div class="help-block-title">' + title + '</div>' +
+        '<p class="help-block-text">' + U.esc(text) + '</p></div>');
+    };
+    add('Ранние признаки', plan.signs);
+    add('Что помогает', plan.helps);
+    add('Что не помогает', plan.notHelps);
+    add('Убрать подальше', plan.remove);
+    if (plan.contacts.length) {
+      blocks.push('<div class="help-block"><div class="help-block-title">Кому позвонить</div><div class="help-plan-contacts">' +
+        plan.contacts.map(c => {
+          const label = [c.name, c.phone].filter(Boolean).join(' · ');
+          return c.phone
+            ? '<a class="help-contact-chip" href="' + U.esc(phoneHref(c.phone)) + '">' + U.esc(label) + '</a>'
+            : '<span class="help-contact-chip">' + U.esc(label) + '</span>';
+        }).join('') + '</div></div>');
+    }
+    return blocks.join('') + '<button type="button" class="btn" data-goto="#/plan">Открыть план</button>';
+  }
+
+  /** «Мои опоры»: недавние хорошие моменты, старые ответы «что помогало» и ценности из «Точки выбора». */
+  function supports() {
+    const good = [];
+    const seen = new Set();
+    let values = '', actions = '', skills = '';
+    const addGood = (raw, date) => {
+      const text = trimText(raw).replace(/\s+/g, ' ');
+      if (!text) return;
+      const key = text.toLowerCase().replace(/ё/g, 'е');
+      if (seen.has(key)) return;
+      seen.add(key);
+      good.push({ text, date });
+    };
+    const dates = S().dates();
+    for (const d of dates) {
+      const e = S().entry(d);
+      for (const g of e.good || []) addGood(g, d);
+      if (trimText(e.anxietyHelp)) addGood(e.anxietyHelp, d);
+      const cp = e.choicePoint;
+      if (cp) {
+        if (!values && trimText(cp.values)) values = trimText(cp.values);
+        if (!actions && trimText(cp.actions)) actions = trimText(cp.actions);
+        if (!skills && trimText(cp.skills)) skills = trimText(cp.skills);
+      }
+      if (good.length >= 6 && values && actions && skills) break;
+    }
+    return { good: good.slice(0, 6), values, actions, skills };
+  }
+
+  function supportsHtml() {
+    const sup = supports();
+    let rows = '';
+    if (sup.good.length) {
+      rows += '<ul class="help-opora-list">' + sup.good.map(g =>
+        '<li><span class="good-date">' + U.fmtDateShort(g.date) + '</span> ' + U.esc(g.text) + '</li>').join('') + '</ul>';
+    }
+    const extra = [];
+    if (sup.values) extra.push(['Ценности', sup.values]);
+    if (sup.actions) extra.push(['Ценностные действия', sup.actions]);
+    if (sup.skills) extra.push(['Навыки и сильные стороны', sup.skills]);
+    if (extra.length) {
+      rows += extra.map(([label, val]) =>
+        '<div class="help-opora-extra"><span class="help-block-title">' + label + '</span> ' + U.esc(val) + '</div>').join('');
+    }
+    if (!rows) {
+      return '<p class="hint">Здесь появятся твои хорошие моменты и ответы из дневника, когда ты их запишешь. Даже одна мелочь — уже опора.</p>';
+    }
+    return rows + '<p class="hint">Это твои слова из записей — они помогают вспомнить, что хорошее бывает и что ты уже справлялся(ась).</p>';
+  }
+
+  function contactChipsHtml(plan) {
+    const out = [];
+    for (const c of plan.contacts || []) {
+      const label = [c.name, c.phone].filter(Boolean).join(' · ');
+      if (!label) continue;
+      if (c.phone) out.push('<a class="help-quick-btn" href="' + U.esc(phoneHref(c.phone)) + '">' + U.esc(label) + '</a>');
+      else out.push('<span class="help-quick-btn">' + U.esc(label) + '</span>');
+    }
+    return out.join('');
+  }
+
+  function render(container, signal) {
+    const plan = S().plan();
+
+    let html = '<div class="view-head"><h1>Стало тяжело</h1>' +
+      '<p class="sub">Ты не один(а). Дыши медленнее, чем хочется. Это не лечение и не замена врачу — просто опора на несколько минут.</p></div>';
+
+    html += '<div class="card help-sos"><div class="card-body">' +
+      '<div class="help-sos-row">' +
+      '<a class="btn danger help-sos-btn" href="tel:112">Позвонить 112</a>' +
+      contactChipsHtml(plan) +
+      '</div>' +
+      '<p class="hint">112 — если есть угроза жизни себе или другим. Если можешь, скажи близкому, что тебе тяжело.</p>' +
+      '</div></div>';
+
+    html += '<div class="card help-breath-card"><div class="card-head"><span class="card-title">Подышать 4–4–4–4</span>' +
+      '<span class="card-preview" data-breath-status>1–3 минуты</span></div>' +
+      '<div class="card-body">' +
+      '<p class="hint">Вдох 4 секунды — задержка 4 — выдох 4 — задержка 4. Дыши спокойно, без усилия. Если закружилась голова — вернись к обычному дыханию.</p>' +
+      '<div class="chips breath-choose" data-breath-min-group>' +
+      [1, 2, 3].map(n => '<button type="button" class="chip' + (n === breathMinutes ? ' is-on' : '') +
+        '" data-breath-min="' + n + '">' + n + ' мин</button>').join('') +
+      '</div>' +
+      '<div class="breath-stage"><div class="breath-circle" data-breath-circle>' +
+      '<span class="breath-phase" data-breath-phase>Дыши спокойно</span>' +
+      '<span class="breath-sec" data-breath-sec></span></div></div>' +
+      '<div class="breath-timer" data-breath-timer aria-live="polite"></div>' +
+      '<button type="button" class="btn primary breath-toggle" data-breath-toggle>Начать дыхание</button>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Заземление 5–4–3–2–1</span>' +
+      '<span class="card-preview">вернуться в «здесь и сейчас»</span></div>' +
+      '<div class="card-body">' +
+      '<p class="hint">Если мысли уносят — назови вслух или про себя и отметь то, что замечаешь вокруг.</p>' +
+      '<div class="ground-list">' + GROUND.map((g, i) =>
+        '<div class="ground-step" data-ground-step>' +
+        '<label class="ground-check"><input type="checkbox" data-ground-check aria-label="' + U.esc(g.many) + '">' +
+        '<span class="ground-num">' + g.n + '</span></label>' +
+        '<div class="ground-main"><div class="ground-label">' + U.esc(g.many) + '</div>' +
+        '<input class="inp" data-ground-input="' + i + '" placeholder="' + U.esc(g.ph) + '"></div>' +
+        '</div>').join('') + '</div>' +
+      '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Мой план</span>' +
+      '<span class="card-preview">' + (planHasContent(plan) ? 'на трудный момент' : 'пока пусто') + '</span></div>' +
+      '<div class="card-body">' + planHtml(plan) + '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Мои фразы</span>' +
+      '<span class="card-preview" data-phrase-count>' + (plan.phrases.length ? plan.phrases.length : 'пока нет') + '</span></div>' +
+      '<div class="card-body">' +
+      '<p class="hint">Короткие слова, которые поддерживают именно тебя. Они сохранятся в плане и будут здесь под рукой.</p>' +
+      '<div data-phrase-list>' + phrasesHtml(plan) + '</div>' +
+      '<div class="row-line help-phrase-add"><input class="inp" data-phrase-new placeholder="Например: это пройдёт, я уже справлялся(ась)" aria-label="Новая фраза">' +
+      '<button type="button" class="btn primary" data-phrase-add>Добавить</button></div>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">Мои опоры</span>' +
+      '<span class="card-preview">из твоих записей</span></div>' +
+      '<div class="card-body">' + supportsHtml() + '</div></div>';
+
+    html += '<div class="btn-col help-bottom">' +
+      '<button type="button" class="btn" data-goto="#/plan">План на трудный момент</button>' +
+      '<button type="button" class="btn" data-goto="#/today">Вернуться к дню</button>' +
+      '</div>';
+
+    html += '<p class="hint help-note">Это не лечение и не заменяет врача. Если тяжело долго или есть мысли о смерти — скажи близкому или врачу; при непосредственной опасности звони 112.</p>';
+
+    container.innerHTML = html;
+    bind(container, signal);
+  }
+
+  function updatePhraseUi(container) {
+    const plan = S().plan();
+    const list = container.querySelector('[data-phrase-list]');
+    if (list) list.innerHTML = phrasesHtml(plan);
+    const cnt = container.querySelector('[data-phrase-count]');
+    if (cnt) cnt.textContent = plan.phrases.length ? String(plan.phrases.length) : 'пока нет';
+  }
+
+  function addPhrase(container) {
+    const inp = container.querySelector('[data-phrase-new]');
+    if (!inp) return;
+    const text = trimText(inp.value).replace(/\s+/g, ' ');
+    if (!text) { inp.focus(); D.toast('Напиши короткую фразу'); return; }
+    const plan = S().plan();
+    if (plan.phrases.some(p => p.toLowerCase().replace(/ё/g, 'е') === text.toLowerCase().replace(/ё/g, 'е'))) {
+      D.toast('Такая фраза уже есть');
+      return;
+    }
+    plan.phrases.push(text);
+    S().savePlan(plan);
+    inp.value = '';
+    updatePhraseUi(container);
+    D.toast('Фраза сохранена');
+  }
+
+  function bind(container, signal) {
+    let breath = null;
+
+    const stopBreath = (finished) => {
+      if (!breath) return;
+      if (breath.timer) clearInterval(breath.timer);
+      if (!finished) {
+        const circle = container.querySelector('[data-breath-circle]');
+        if (circle) circle.removeAttribute('data-phase');
+        const phase = container.querySelector('[data-breath-phase]');
+        if (phase) phase.textContent = 'Дыши спокойно';
+        const sec = container.querySelector('[data-breath-sec]');
+        if (sec) sec.textContent = '';
+        const timer = container.querySelector('[data-breath-timer]');
+        if (timer) timer.textContent = '';
+        const st = container.querySelector('[data-breath-status]');
+        if (st) st.textContent = '1–3 минуты';
+        const btn = container.querySelector('[data-breath-toggle]');
+        if (btn) btn.textContent = 'Начать дыхание';
+      }
+      breath = null;
+    };
+
+    const paintBreath = () => {
+      if (!breath) return;
+      const ph = PHASES[breath.phaseIdx];
+      const circle = container.querySelector('[data-breath-circle]');
+      if (circle) circle.setAttribute('data-phase', ph.key);
+      const phase = container.querySelector('[data-breath-phase]');
+      if (phase) phase.textContent = ph.label;
+      const sec = container.querySelector('[data-breath-sec]');
+      if (sec) sec.textContent = String(breath.phaseLeft);
+      const timer = container.querySelector('[data-breath-timer]');
+      if (timer) {
+        const m = Math.floor(breath.left / 60), s = breath.left % 60;
+        timer.textContent = 'Осталось ' + m + ':' + String(s).padStart(2, '0');
+      }
+    };
+
+    const startBreath = () => {
+      stopBreath(false);
+      const total = Math.max(1, breathMinutes) * 60;
+      breath = { timer: null, left: total, phaseIdx: 0, phaseLeft: PHASES[0].sec };
+      const st = container.querySelector('[data-breath-status]');
+      if (st) st.textContent = breathMinutes + ' мин';
+      const btn = container.querySelector('[data-breath-toggle]');
+      if (btn) btn.textContent = 'Остановить';
+      paintBreath();
+      breath.timer = setInterval(() => {
+        if (!breath) return;
+        breath.left--;
+        breath.phaseLeft--;
+        if (breath.left <= 0) {
+          if (breath.timer) clearInterval(breath.timer);
+          breath.timer = null;
+          const circle = container.querySelector('[data-breath-circle]');
+          if (circle) circle.removeAttribute('data-phase');
+          const phase = container.querySelector('[data-breath-phase]');
+          if (phase) phase.textContent = 'Готово';
+          const sec = container.querySelector('[data-breath-sec]');
+          if (sec) sec.textContent = '';
+          const timer = container.querySelector('[data-breath-timer]');
+          if (timer) timer.textContent = 'Можно повторить, если нужно';
+          const st2 = container.querySelector('[data-breath-status]');
+          if (st2) st2.textContent = 'Молодец';
+          const btn2 = container.querySelector('[data-breath-toggle]');
+          if (btn2) btn2.textContent = 'Начать снова';
+          breath = null;
+          return;
+        }
+        if (breath.phaseLeft <= 0) {
+          breath.phaseIdx = (breath.phaseIdx + 1) % PHASES.length;
+          breath.phaseLeft = PHASES[breath.phaseIdx].sec;
+        }
+        paintBreath();
+      }, 1000);
+    };
+
+    signal.addEventListener('abort', () => stopBreath(false), { once: true });
+
+    container.addEventListener('click', ev => {
+      const minBtn = ev.target.closest('[data-breath-min]');
+      if (minBtn) {
+        stopBreath(false);
+        const n = parseInt(minBtn.getAttribute('data-breath-min'), 10);
+        if (n === 1 || n === 2 || n === 3) breathMinutes = n;
+        container.querySelectorAll('[data-breath-min]').forEach(b =>
+          b.classList.toggle('is-on', parseInt(b.getAttribute('data-breath-min'), 10) === breathMinutes));
+        return;
+      }
+
+      if (ev.target.closest('[data-breath-toggle]')) {
+        if (breath) stopBreath(false);
+        else startBreath();
+        return;
+      }
+
+      if (ev.target.closest('[data-phrase-add]')) { addPhrase(container); return; }
+
+      const phDel = ev.target.closest('[data-phrase-del]');
+      if (phDel) {
+        const i = parseInt(phDel.getAttribute('data-phrase-del'), 10);
+        const plan = S().plan();
+        if (i >= 0 && i < plan.phrases.length) {
+          plan.phrases.splice(i, 1);
+          S().savePlan(plan);
+          updatePhraseUi(container);
+          D.toast('Фраза убрана');
+        }
+      }
+    }, { signal });
+
+    container.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      if (ev.target && ev.target.matches && ev.target.matches('[data-phrase-new]')) {
+        ev.preventDefault();
+        addPhrase(container);
+      }
+    }, { signal });
+
+    const onGround = ev => {
+      if (!ev.target || !ev.target.matches || !ev.target.matches('[data-ground-check]')) return;
+      const step = ev.target.closest('[data-ground-step]');
+      if (step) step.classList.toggle('is-done', ev.target.checked);
+      const all = Array.from(container.querySelectorAll('[data-ground-check]'));
+      const done = all.length && all.every(c => c.checked);
+      const msg = container.querySelector('[data-ground-done]');
+      if (msg) msg.hidden = !done;
+    };
+    container.addEventListener('change', onGround, { signal });
+  }
+
+  D.views = D.views || {};
+  D.views.help = { render };
+})();

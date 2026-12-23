@@ -117,10 +117,20 @@
       '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
       '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
 
+    html += '<div class="card"><div class="card-head"><span class="card-title">План на трудный момент</span>' +
+      '<span class="card-preview">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'заполнен' : 'пока пусто') +
+      '</span></div><div class="card-body">' +
+      '<p class="hint">Ранние признаки, что помогает, что убрать подальше и кому позвонить. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
+      '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div></div>';
+
     html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +
       '<div class="card-body"><div class="chips" data-theme-group>' +
       ['auto', 'light', 'dark'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
         '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
+      '</div><div class="q">Размер текста</div><div class="chips" data-font-group>' +
+      [[false, 'Обычный'], [true, 'Крупный']].map(([val, label]) =>
+        '<button type="button" class="chip' + (!!s.largeFont === val ? ' is-on' : '') +
+        '" data-large-font="' + (val ? '1' : '0') + '">' + label + '</button>').join('') +
       '</div></div></div>';
 
     const learn = D.store.learning();
@@ -155,6 +165,7 @@
       '<p class="hint">Всё хранится только на этом устройстве. Чтобы не потерять записи при смене телефона или очистке Safari — делай бэкап.</p>' +
       '<div class="btn-col">' +
       '<button type="button" class="btn" id="btnBackup">Скачать бэкап (.json)</button>' +
+      '<button type="button" class="btn" id="btnCsv">Скачать таблицу (.csv)</button>' +
       '<label class="btn file-btn">Загрузить бэкап<input type="file" id="fileImport" accept="application/json,.json" hidden></label>' +
       '<button type="button" class="btn danger" id="btnClear">Удалить все данные</button>' +
       '</div></div></div>';
@@ -227,6 +238,16 @@
         D.store.save();
         D.applyTheme();
         container.querySelectorAll('[data-theme-group] [data-theme]').forEach(c => c.classList.toggle('is-on', c === theme));
+        return;
+      }
+
+      const fontBtn = ev.target.closest('[data-font-group] [data-large-font]');
+      if (fontBtn) {
+        s.largeFont = fontBtn.getAttribute('data-large-font') === '1';
+        D.store.save();
+        D.applyTheme();
+        container.querySelectorAll('[data-font-group] [data-large-font]').forEach(c => c.classList.toggle('is-on', c === fontBtn));
+        D.toast(s.largeFont ? 'Крупный шрифт включён' : 'Обычный шрифт');
         return;
       }
 
@@ -361,6 +382,21 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
         D.toast('Бэкап сохранён');
+        return;
+      }
+
+      if (ev.target.closest('#btnCsv')) {
+        if (!D.store.count()) { D.toast('Записей пока нет'); return; }
+        const blob = new Blob([D.store.exportCSV()], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'dnevnik-' + U.todayISO() + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        D.toast('Таблица сохранена');
         return;
       }
 

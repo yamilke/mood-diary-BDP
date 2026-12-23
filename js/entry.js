@@ -55,7 +55,7 @@
       '<input type="range" min="' + def.min + '" max="' + def.max + '" step="' + def.step + '" value="' + pos + '" ' +
       'style="--pct:' + pct.toFixed(1) + '%" ' +
       'data-field="' + path + '" class="' + (empty ? 'is-empty' : '') + '" aria-label="' + U.esc(def.label) + '">' +
-      '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>' +
+      (quick ? '' : '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>') +
       quick +
       '</div>';
   }
@@ -83,7 +83,7 @@
   }
 
   function section(id, title, preview, body, open) {
-    return '<details class="card" data-section="' + id + '"' + (open ? ' open' : '') + '>' +
+    return '<details class="card entry-section" data-section="' + id + '"' + (open ? ' open' : '') + '>' +
       '<summary><span class="card-title">' + title + '</span>' +
       '<span class="card-preview" data-preview="' + id + '">' + U.esc(preview || '') + '</span>' +
       '</summary>' +
@@ -247,6 +247,84 @@
     }
   }
 
+  /* ---------- «Как вчера» и заполненность дня ---------- */
+
+  function isNum(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+
+  function hasSleepInfo(e) {
+    const sl = (e && e.sleep) || {};
+    if (isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings)) return true;
+    return ['bed', 'wake', 'remember'].some(k => String(sl[k] || '').trim());
+  }
+
+  function hasMedsInfo(e) {
+    return (e && e.meds || []).some(m => m && ['name', 'dose', 'time'].some(k => String(m[k] || '').trim()));
+  }
+
+  /** Ближайший прошлый день (до 30 дней назад), где есть подходящие данные. */
+  function prevDateWith(date, test) {
+    let d = U.addDays(date, -1);
+    for (let i = 0; i < 30; i++) {
+      if (test(S().entry(d))) return d;
+      d = U.addDays(d, -1);
+    }
+    return null;
+  }
+
+  function copyPrevLabel(date, srcDate) {
+    return srcDate === U.addDays(date, -1) ? 'Как вчера' : 'Повторить за ' + U.fmtDateShort(srcDate);
+  }
+
+  /** Сколько разделов дня заполнено (для счётчика на «Сегодня»). */
+  function dayProgress(e) {
+    const sl = e.sleep || {};
+    const slFilled = isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings) ||
+      ['bed', 'wake', 'remember', 'dream'].some(k => String(sl[k] || '').trim());
+    const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
+    const checks = [
+      isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability),
+      (e.moodTags || []).some(x => String(x || '').trim()) || String(e.moodWhy || '').trim() !== '',
+      slFilled,
+      String(e.diary || '').trim() !== '',
+      (e.meds || []).some(m => m && ['name', 'dose', 'time'].some(k => String(m[k] || '').trim())),
+      (e.complaints || []).some(x => String(x || '').trim()) || String(e.anxietyWhy || '').trim() !== '' ||
+        Object.keys(details).some(k => String(details[k] || '').trim()),
+      (e.good || []).some(x => String(typeof x === 'string' ? x : (x && x.text) || '').trim()),
+      (e.questions || []).some(x => String(x || '').trim()),
+      String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
+        !!e.psychotic || String(e.psychoticNote || '').trim() !== '' ||
+        String(e.psychoticDuration || '').trim() !== '' || !!e.psychoticNight
+    ];
+    return { count: checks.filter(Boolean).length, total: checks.length };
+  }
+
+  function clearRangeUi(el) {
+    if (!el) return;
+    el.classList.add('is-empty');
+    const wrap = el.closest('[data-slider]');
+    const valEl = wrap && wrap.querySelector('[data-val]');
+    if (valEl) {
+      valEl.textContent = '—';
+      valEl.classList.add('is-empty');
+    }
+  }
+
+  function updateProgress(container, e) {
+    const box = container.querySelector('[data-day-progress]');
+    if (!box) return;
+    const p = dayProgress(e);
+    const pct = Math.round(p.count / p.total * 100);
+    const cnt = box.querySelector('[data-progress-count]');
+    if (cnt) cnt.textContent = String(p.count);
+    const pctEl = box.querySelector('[data-progress-pct]');
+    if (pctEl) pctEl.textContent = pct + '%';
+    const fill = box.querySelector('[data-progress-fill]');
+    if (fill) fill.style.width = pct + '%';
+    box.classList.toggle('is-full', p.count === p.total);
+  }
+
   /* ---------- рендер ---------- */
 
   function render(container, date, signal) {
@@ -270,6 +348,12 @@
 
     const entryCount = Object.keys(S().state.entries || {}).length;
     const showIntro = isToday && !S().settings().introDone && entryCount < 3;
+    const prevSleepDate = prevDateWith(date, hasSleepInfo);
+    const prevMedsDate = prevDateWith(date, hasMedsInfo);
+    const copyBtn = (kind, srcDate) => srcDate
+      ? '<button type="button" class="copy-btn" data-copy-prev="' + kind + '" data-copy-date="' + srcDate + '">' +
+        U.esc(copyPrevLabel(date, srcDate)) + '</button>'
+      : '';
 
     const html = '' +
       (showIntro
@@ -290,6 +374,18 @@
       '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/entry/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
       '</div>' +
 
+      '<div class="quick-links">' +
+      '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
+      '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
+      '</div>' +
+
+      (isToday
+        ? '<div class="day-progress" data-day-progress>' +
+          '<div class="day-progress-top"><span>Заполнено <b data-progress-count>0</b> из 9 разделов</span>' +
+          '<span class="day-progress-pct" data-progress-pct>0%</span></div>' +
+          '<div class="day-progress-bar"><div class="day-progress-fill" data-progress-fill></div></div></div>'
+        : '') +
+
       '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +
 
       '<div class="card card-static">' +
@@ -298,7 +394,6 @@
       '<div class="card-body">' +
       sliderHtml('mood', e.mood) +
       sliderHtml('anxiety', e.anxiety) +
-      '<p class="hint auto-hint">Нажми цифру или подвинь ползунок — оценка сохранится сама.</p>' +
       '</div></div>' +
 
       section('mood', 'Настроение и что повлияло', moodPreview,
@@ -310,6 +405,7 @@
         false) +
 
       section('sleep', 'Сон', sleepPreview,
+        copyBtn('sleep', prevSleepDate) +
         sliderHtml('sleep.hours', e.sleep.hours) +
         '<div class="row-line">' +
         '<label class="field"><span>Лёг</span><input class="inp" data-field="sleep.bed" placeholder="23:30" inputmode="numeric" value="' + U.esc(e.sleep.bed) + '"></label>' +
@@ -329,6 +425,7 @@
         false) +
 
       section('meds', 'Лекарства', medPreview,
+        copyBtn('meds', prevMedsDate) +
         '<div data-list="meds">' + (e.meds.length ? e.meds.map(medRowHtml).join('') : '') + '</div>' +
         '<button type="button" class="add-btn" data-add="meds">+ Добавить приём</button>',
         false) +
@@ -509,6 +606,7 @@
       e.panic ? 'паника' : '',
       e.psychotic ? 'психотические симптомы' : ''
     ].filter(Boolean).join(' · '));
+    updateProgress(container, e);
   }
 
   /* ---------- сохранение ---------- */
@@ -586,6 +684,79 @@
         S().save();
         const card = introDone.closest('.intro-card');
         if (card) card.remove();
+        return;
+      }
+
+      // «Как вчера»: перенести сон или лекарства из ближайшего прошлого дня
+      const copyPrev = ev.target.closest('[data-copy-prev]');
+      if (copyPrev) {
+        const kind = copyPrev.getAttribute('data-copy-prev');
+        const srcDate = copyPrev.getAttribute('data-copy-date');
+        if (!srcDate || !U.isISODate(srcDate)) return;
+        const src = S().entry(srcDate);
+
+        if (kind === 'sleep') {
+          const sl = src.sleep || {};
+          const bedEl = container.querySelector('[data-field="sleep.bed"]');
+          const wakeEl = container.querySelector('[data-field="sleep.wake"]');
+          if (bedEl) bedEl.value = sl.bed || '';
+          if (wakeEl) wakeEl.value = sl.wake || '';
+          const hoursEl = container.querySelector('input[data-field="sleep.hours"]');
+          if (hoursEl) {
+            if (sl.hours != null) setRangeUi(hoursEl, sl.hours);
+            else clearRangeUi(hoursEl);
+          }
+          const awEl = container.querySelector('input[data-field="sleep.awakenings"]');
+          if (awEl) {
+            if (sl.awakenings != null) setRangeUi(awEl, sl.awakenings);
+            else clearRangeUi(awEl);
+          }
+          const qEl = container.querySelector('input[data-field="sleep.quality"]');
+          if (qEl) {
+            if (sl.quality != null) setRangeUi(qEl, sl.quality);
+            else clearRangeUi(qEl);
+          }
+          const remGroup = container.querySelector('[data-chip-group="sleep.remember"]');
+          if (remGroup) {
+            const remember = String(sl.remember || '').trim();
+            remGroup.querySelectorAll('.chip').forEach(c => {
+              const on = !!remember && c.getAttribute('data-val') === remember;
+              c.classList.toggle('is-on', on);
+              c.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+          }
+          syncSleepCalc(container, sl.hours == null);
+          updatePreviews(container, date);
+          save(container, date);
+          D.toast('Сон скопирован');
+          return;
+        }
+
+        if (kind === 'meds') {
+          const host = container.querySelector('[data-list="meds"]');
+          if (!host) return;
+          const existing = new Set(Array.from(container.querySelectorAll('[data-row="med"] [data-mfield="name"]'))
+            .map(i => i.value.trim().toLowerCase()).filter(Boolean));
+          let added = 0;
+          (src.meds || []).forEach(m => {
+            if (!m) return;
+            const name = String(m.name || '').trim();
+            const dose = String(m.dose || '').trim();
+            const time = String(m.time || '').trim();
+            if (!name) return; // без названия не переносим, чтобы не плодить пустые строки
+            const key = name.toLowerCase();
+            if (existing.has(key)) return;
+            existing.add(key);
+            host.insertAdjacentHTML('beforeend', medRowHtml({
+              id: U.uid(), name: m.name || '', dose: m.dose || '', time: m.time || '', effect: m.effect || ''
+            }));
+            added++;
+          });
+          updatePreviews(container, date);
+          save(container, date);
+          D.toast(added ? 'Добавлено лекарств: ' + added : 'Все лекарства из прошлой записи уже есть');
+          return;
+        }
         return;
       }
 

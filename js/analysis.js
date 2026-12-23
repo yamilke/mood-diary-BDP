@@ -761,6 +761,35 @@
       }
     }
 
+    // «Что помогало»: хорошие моменты и старые ответы «что могло бы помочь»,
+    // без повторов, с датами и числом дней.
+    const helpMap = new Map();
+    const addHelp = (raw, date, starred) => {
+      const text = String(raw == null ? '' : raw).trim().replace(/\s+/g, ' ');
+      if (!text) return;
+      const key = norm(text);
+      let rec = helpMap.get(key);
+      if (!rec) { rec = { text, dates: new Set(), starred: false }; helpMap.set(key, rec); }
+      rec.dates.add(date);
+      if (starred) rec.starred = true;
+    };
+    for (const e of entries) {
+      const starredSet = new Set((e.goodStarred || []).map(s => String(s || '').trim()).filter(Boolean));
+      for (const g of e.good || []) {
+        const raw = typeof g === 'string' ? g : (g && g.text);
+        const t = String(raw || '').trim();
+        if (!t) continue;
+        addHelp(t, e.date, starredSet.has(t));
+      }
+      if (e.anxietyHelp && e.anxietyHelp.trim()) addHelp(e.anxietyHelp, e.date, false);
+    }
+    const helps = Array.from(helpMap.values()).map(r => {
+      const dates = Array.from(r.dates).sort();
+      return { text: r.text, days: dates.length, dates, starred: r.starred };
+    }).sort((x, y) =>
+      (y.days - x.days) || (Number(y.starred) - Number(x.starred)) ||
+      String(y.dates[y.dates.length - 1]).localeCompare(String(x.dates[x.dates.length - 1])));
+
     const anxiety = {
       avg: U.avg(anxVals), max: anxVals.length ? Math.max(...anxVals) : null, n: anxVals.length,
       trend: (firstAnx != null && secondAnx != null) ? secondAnx - firstAnx : null
@@ -879,6 +908,7 @@
       visits,
       goodMoments,
       goodDays: goodDaysSet.size,
+      helps,
       complaints,
       complaintNotes,
       tags,
@@ -937,11 +967,21 @@
 
   /** «Возможные связи» — формулировки намеренно осторожные, с датами и цитатами-основаниями. */
   function buildLinks(a) {
-    const out = [];
+    const items = [];
+    const add = (text, dates) => {
+      const seen = new Set();
+      const clean = [];
+      (dates || []).forEach(d => {
+        if (U.isISODate(d) && !seen.has(d)) { seen.add(d); clean.push(d); }
+      });
+      items.push({ text, dates: clean });
+    };
     const N = a.n;
     const statDays = a.mood.n;
 
     const urgent = a.sideEffects.filter(s => URGENT_TERMS.has(s.term) && s.count >= 1);
+    const urgentDates = [];
+    urgent.forEach(s => (s.dates || []).forEach(d => urgentDates.push(d)));
     const urgentLine = urgent.length
       ? 'В записях есть ' + urgent.map(s => '«' + s.term + '» (' + s.count + ' ' +
         U.plural(s.count, 'день', 'дня', 'дней') + ')').join(', ') +
@@ -954,61 +994,75 @@
         U.plural(a.psychoticDays, 'день', 'дня', 'дней') + (dates ? ' (' + dates + ')' : '') +
         '. Это важно рассказать врачу.';
     }
+    const psychoDates = (a.psychotic || []).map(p => p.date);
+
+    const finish = () => {
+      a.linkItems = items;
+      return items.map(i => i.text);
+    };
 
     if (N < 3) {
-      if (urgentLine) out.push(urgentLine);
-      if (psychoticLine) out.push(psychoticLine);
-      out.push('Пока слишком мало записей для связей — заполняй дневник хотя бы ' + MIN_STAT_DAYS + '–10 дней, и здесь появятся наблюдения.');
-      return out;
+      if (urgentLine) add(urgentLine, urgentDates);
+      if (psychoticLine) add(psychoticLine, psychoDates);
+      add('Пока слишком мало записей для связей — заполняй дневник хотя бы ' + MIN_STAT_DAYS + '–10 дней, и здесь появятся наблюдения.', []);
+      return finish();
     }
 
-    if (urgentLine) out.push(urgentLine);
-    if (psychoticLine) out.push(psychoticLine);
+    if (urgentLine) add(urgentLine, urgentDates);
+    if (psychoticLine) add(psychoticLine, psychoDates);
 
     const enoughAll = N >= MIN_STAT_DAYS;
     const enoughMood = enoughAll && statDays >= MIN_STAT_DAYS;
     if (!enoughAll) {
-      out.push('Пока мало данных для сравнений и коэффициентов: заполнено ' + N + ' ' +
-        U.plural(N, 'день', 'дня', 'дней') + ' из ' + MIN_STAT_DAYS + '. Ниже — только заметные наблюдения и серии; связи появятся позже.');
+      add('Пока мало данных для сравнений и коэффициентов: заполнено ' + N + ' ' +
+        U.plural(N, 'день', 'дня', 'дней') + ' из ' + MIN_STAT_DAYS + '. Ниже — только заметные наблюдения и серии; связи появятся позже.', []);
     } else if (!enoughMood) {
-      out.push('Пока мало дней с оценкой настроения (' + statDays + ' из ' + MIN_STAT_DAYS + ') — сравнения по настроению появятся позже.');
+      add('Пока мало дней с оценкой настроения (' + statDays + ' из ' + MIN_STAT_DAYS + ') — сравнения по настроению появятся позже.', []);
     }
 
     const c = a.corr;
     if (enoughMood && a.sleep.n >= MIN_STAT_DAYS && c.sleepMood != null && Math.abs(c.sleepMood) >= 0.35) {
       const pairs = a.entries.filter(e => isNum(sleepHoursOf(e)) && isNum(e.mood));
       const shortest = pairs.slice().sort((x, y) => sleepHoursOf(x) - sleepHoursOf(y) || x.date.localeCompare(y.date))[0];
-      out.push('Возможная связь: сон и настроение. ' +
+      add('Возможная связь: сон и настроение. ' +
         (c.sleepMood > 0 ? 'В дни с более долгим сном настроение в среднем выше' : 'В дни с более долгим сном настроение в среднем ниже') +
         ' (коэффициент ' + U.num(c.sleepMood, 2) + ', по ' + pairs.length + ' ' +
         U.plural(pairs.length, 'дню', 'дням', 'дням') + ' с оценками' +
-        (shortest ? '; самый короткий сон — ' + U.num(sleepHoursOf(shortest)) + ' ч, ' + dayLabel(shortest.date) : '') + ').');
+        (shortest ? '; самый короткий сон — ' + U.num(sleepHoursOf(shortest)) + ' ч, ' + dayLabel(shortest.date) : '') + ').',
+        shortest ? [shortest.date] : []);
     }
     const b6 = a.sleep.buckets.find(b => b.label === 'меньше 6 ч');
     const b68 = a.sleep.buckets.find(b => b.label === '6–8 ч');
     if (enoughMood && b6 && b68 && b6.moodN >= MIN_GROUP_DAYS && b68.moodN >= MIN_GROUP_DAYS &&
         b6.mood != null && b68.mood != null && Math.abs(b6.mood - b68.mood) >= 0.8) {
-      out.push('После сна меньше 6 ч настроение в среднем ' + U.num(b6.mood) +
-        '/10, а при 6–8 ч — ' + U.num(b68.mood) + '/10 (дней с оценками: ' + b6.moodN + ' и ' + b68.moodN + ').');
+      const b6Dates = a.entries.filter(e => isNum(sleepHoursOf(e)) && sleepHoursOf(e) < 6).map(e => e.date);
+      add('После сна меньше 6 ч настроение в среднем ' + U.num(b6.mood) +
+        '/10, а при 6–8 ч — ' + U.num(b68.mood) + '/10 (дней с оценками: ' + b6.moodN + ' и ' + b68.moodN + ').', b6Dates);
     }
 
     if (enoughMood && a.anxiety.n >= MIN_STAT_DAYS && c.anxietyMood != null && c.anxietyMood <= -0.35) {
       const pairs = a.entries.filter(e => isNum(e.anxiety) && isNum(e.mood));
       const maxAnx = pairs.slice().sort((x, y) => y.anxiety - x.anxiety || x.date.localeCompare(y.date))[0];
-      out.push('Возможная связь: чем выше тревога, тем ниже настроение (коэффициент ' + U.num(c.anxietyMood, 2) +
+      add('Возможная связь: чем выше тревога, тем ниже настроение (коэффициент ' + U.num(c.anxietyMood, 2) +
         ', по ' + pairs.length + ' ' + U.plural(pairs.length, 'дню', 'дням', 'дням') + ' с оценками' +
-        (maxAnx ? '; самая высокая тревога — ' + U.num(maxAnx.anxiety) + '/10, ' + dayLabel(maxAnx.date) : '') + ').');
+        (maxAnx ? '; самая высокая тревога — ' + U.num(maxAnx.anxiety) + '/10, ' + dayLabel(maxAnx.date) : '') + ').',
+        maxAnx ? [maxAnx.date] : []);
     }
 
+    const moodFilled = a.filled.filter(e => isNum(e.mood));
+    const anxFilled = a.filled.filter(e => isNum(e.anxiety));
+    const trendSpan = list => (list.length >= 2 ? [list[0].date, list[list.length - 1].date] : []);
     if (enoughMood && a.mood.trend != null && Math.abs(a.mood.trend) >= 1) {
-      out.push('Настроение ' + (a.mood.trend > 0 ? 'выросло' : 'снизилось') + ' за период: в начале ~' +
+      add('Настроение ' + (a.mood.trend > 0 ? 'выросло' : 'снизилось') + ' за период: в начале ~' +
         U.num(a.mood.first) + '/10, в конце ~' + U.num(a.mood.second) + '/10' +
-        (a.mood.trendN ? ' (записей: ' + a.mood.trendN[0] + ' и ' + a.mood.trendN[1] + ')' : '') + '.');
+        (a.mood.trendN ? ' (записей: ' + a.mood.trendN[0] + ' и ' + a.mood.trendN[1] + ')' : '') + '.',
+        trendSpan(moodFilled));
     }
     if (enoughAll && a.anxiety.n >= MIN_STAT_DAYS && a.anxiety.trend != null && Math.abs(a.anxiety.trend) >= 1.5) {
-      out.push('Тревога ' + (a.anxiety.trend > 0 ? 'усилилась' : 'уменьшилась') + ' за период: в начале ~' +
+      add('Тревога ' + (a.anxiety.trend > 0 ? 'усилилась' : 'уменьшилась') + ' за период: в начале ~' +
         U.num(a.anxiety.first) + '/10, в конце ~' + U.num(a.anxiety.second) + '/10' +
-        (a.anxiety.trendN ? ' (записей: ' + a.anxiety.trendN[0] + ' и ' + a.anxiety.trendN[1] + ')' : '') + '.');
+        (a.anxiety.trendN ? ' (записей: ' + a.anxiety.trendN[0] + ' и ' + a.anxiety.trendN[1] + ')' : '') + '.',
+        trendSpan(anxFilled));
     }
 
     if (a.lowMoodStreak >= 3) {
@@ -1019,20 +1073,21 @@
         else { if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run); run = []; }
       }
       if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run);
-      out.push('Было ' + a.lowMoodStreak + ' ' + U.plural(a.lowMoodStreak, 'день', 'дня', 'дней') +
+      add('Было ' + a.lowMoodStreak + ' ' + U.plural(a.lowMoodStreak, 'день', 'дня', 'дней') +
         ' подряд с настроением 4/10 или ниже' +
-        (streakDates.length ? ' (' + dayList(streakDates, 5) + ')' : '') + ' — это стоит показать врачу.');
+        (streakDates.length ? ' (' + dayList(streakDates, 5) + ')' : '') + ' — это стоит показать врачу.', streakDates);
     }
 
     if (a.sleep.avg != null && a.sleep.avg < 6.5) {
       const short = a.entries.filter(e => isNum(sleepHoursOf(e)))
         .sort((x, y) => sleepHoursOf(x) - sleepHoursOf(y) || x.date.localeCompare(y.date))[0];
-      out.push('Сон в среднем ' + U.num(a.sleep.avg) + ' ч — меньше 7' +
+      add('Сон в среднем ' + U.num(a.sleep.avg) + ' ч — меньше 7' +
         (short ? ' (минимум ' + U.num(sleepHoursOf(short)) + ' ч, ' + dayLabel(short.date) + ')' : '') +
-        '. Это часто влияет и на настроение, и на тревогу.');
+        '. Это часто влияет и на настроение, и на тревогу.',
+        short ? [short.date] : []);
     }
     if (a.sleep.awakenings != null && a.sleep.awakenings >= 1.5) {
-      out.push('В среднем ' + U.num(a.sleep.awakenings) + ' пробуждения за ночь — сон прерывистый.');
+      add('В среднем ' + U.num(a.sleep.awakenings) + ' пробуждения за ночь — сон прерывистый.', []);
     }
 
     // лекарства: настроение в дни приёма и без
@@ -1047,9 +1102,10 @@
         const onMood = U.avg(on.map(e => e.mood));
         const offMood = U.avg(off.map(e => e.mood));
         if (onMood != null && offMood != null && Math.abs(onMood - offMood) >= 1) {
-          out.push('В дни приёма «' + m.name + '» настроение в среднем ' + U.num(onMood) + '/10 против ' +
+          add('В дни приёма «' + m.name + '» настроение в среднем ' + U.num(onMood) + '/10 против ' +
             U.num(offMood) + '/10 в остальные дни (дни приёма: ' + dayList(on.map(e => e.date), 4) +
-            '; записей с оценкой: ' + on.length + ' и ' + off.length + '). Это не доказывает причину — обсуди с врачом.');
+            '; записей с оценкой: ' + on.length + ' и ' + off.length + '). Это не доказывает причину — обсуди с врачом.',
+            on.map(e => e.date));
         }
       }
 
@@ -1068,8 +1124,9 @@
         const offMood = U.avg(off.map(e => e.mood));
         if (onMood != null && offMood != null && Math.abs(onMood - offMood) >= 0.8) {
           const quote = t.notes && t.notes.length ? '; например: «' + snip(t.notes[0], 55) + '»' : '';
-          out.push('В дни с темой «' + t.label + '» настроение в среднем ' + U.num(onMood) + '/10, без неё — ' +
-            U.num(offMood) + '/10 (дни с темой: ' + dayList(on.map(e => e.date), 4) + quote + '). Это не доказывает причину — обсуди с врачом.');
+          add('В дни с темой «' + t.label + '» настроение в среднем ' + U.num(onMood) + '/10, без неё — ' +
+            U.num(offMood) + '/10 (дни с темой: ' + dayList(on.map(e => e.date), 4) + quote + '). Это не доказывает причину — обсуди с врачом.',
+            on.map(e => e.date));
         }
       }
     }
@@ -1079,39 +1136,39 @@
     if (top && top.count >= 3) {
       if (top.medLink) {
         const ml = top.medLink;
-        out.push('«' + top.term + '» ' + (ml.onWith === ml.totalOn ? 'отмечалось в каждый день приёма' : 'чаще встречается в дни приёма') +
+        add('«' + top.term + '» ' + (ml.onWith === ml.totalOn ? 'отмечалось в каждый день приёма' : 'чаще встречается в дни приёма') +
           ' «' + ml.med + '»: ' + ml.onWith + ' из ' + ml.totalOn + ' дней' +
           (ml.offWith === 0 ? ', а без него — ни разу' : ' против ' + ml.offWith + ' из ' + ml.totalOff + ' без него') +
-          ' (даты: ' + dayList(top.dates, 4) + '). Возможная связь — обсуди с врачом.');
+          ' (даты: ' + dayList(top.dates, 4) + '). Возможная связь — обсуди с врачом.', top.dates || []);
       } else {
-        out.push('Чаще всего в записях встречается «' + top.term + '» (' + top.count + ' ' +
+        add('Чаще всего в записях встречается «' + top.term + '» (' + top.count + ' ' +
           U.plural(top.count, 'день', 'дня', 'дней') + (top.dates && top.dates.length ? '; ' + dayList(top.dates, 4) : '') + '). ' +
-          'Отрицаний в тексте: ' + (top.negated || 0) + '.');
+          'Отрицаний в тексте: ' + (top.negated || 0) + '.', top.dates || []);
       }
     }
     // остальные термины с предполагаемой связью с лекарством
     for (const s of a.sideEffects.slice(1)) {
       if (!s.medLink || s.count < 2) continue;
       const ml = s.medLink;
-      out.push('«' + s.term + '» встречается в дни приёма «' + ml.med + '»: ' + ml.onWith + ' из ' + ml.totalOn +
+      add('«' + s.term + '» встречается в дни приёма «' + ml.med + '»: ' + ml.onWith + ' из ' + ml.totalOn +
         ' дней против ' + ml.offWith + ' из ' + ml.totalOff + ' без него' +
-        (s.dates && s.dates.length ? ' (даты: ' + dayList(s.dates, 3) + ')' : '') + '.');
+        (s.dates && s.dates.length ? ' (даты: ' + dayList(s.dates, 3) + ')' : '') + '.', s.dates || []);
     }
 
     if (a.dreams.nightmares >= 2) {
-      out.push('Тревожные сны отмечены ' + a.dreams.nightmares + ' ' +
-        U.plural(a.dreams.nightmares, 'раз', 'раза', 'раз') + ' — стоит упомянуть на приёме.');
+      add('Тревожные сны отмечены ' + a.dreams.nightmares + ' ' +
+        U.plural(a.dreams.nightmares, 'раз', 'раза', 'раз') + ' — стоит упомянуть на приёме.', []);
     }
 
     if (a.panicDays >= 2) {
       const panicEntries = a.entries.filter(e => e.panic);
       const panicSleep = U.avg(panicEntries.map(sleepHoursOf).filter(isNum));
       if (panicSleep != null && a.sleep.avg != null && panicSleep < a.sleep.avg - 0.5) {
-        out.push('В дни с паническими эпизодами сон был короче обычного (' + U.num(panicSleep) + ' ч против ' + U.num(a.sleep.avg) +
-          ' ч; дни паники: ' + dayList(panicEntries.map(e => e.date), 4) + ').');
+        add('В дни с паническими эпизодами сон был короче обычного (' + U.num(panicSleep) + ' ч против ' + U.num(a.sleep.avg) +
+          ' ч; дни паники: ' + dayList(panicEntries.map(e => e.date), 4) + ').', panicEntries.map(e => e.date));
       } else {
-        out.push('Панические эпизоды отмечены в ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') +
-          ' (' + dayList(panicEntries.map(e => e.date), 4) + ').');
+        add('Панические эпизоды отмечены в ' + a.panicDays + ' ' + U.plural(a.panicDays, 'день', 'дня', 'дней') +
+          ' (' + dayList(panicEntries.map(e => e.date), 4) + ').', panicEntries.map(e => e.date));
       }
     }
 
@@ -1123,21 +1180,22 @@
       const withoutGood = U.avg(withoutGoodRows.map(e => e.mood));
       if (enoughMood && withGoodRows.length >= MIN_GROUP_DAYS && withoutGoodRows.length >= MIN_GROUP_DAYS &&
           withGood != null && withoutGood != null && Math.abs(withGood - withoutGood) >= 0.8) {
-        out.push('В дни с хорошими моментами настроение в среднем ' + U.num(withGood) + '/10, а в дни без них — ' +
+        add('В дни с хорошими моментами настроение в среднем ' + U.num(withGood) + '/10, а в дни без них — ' +
           U.num(withoutGood) + '/10 (дней: ' + withGoodRows.length + ' и ' + withoutGoodRows.length + '). ' +
-          'Это может быть связано с тем, что в плохие дни труднее замечать хорошее, и наоборот.');
+          'Это может быть связано с тем, что в плохие дни труднее замечать хорошее, и наоборот.',
+          withGoodRows.map(e => e.date));
       }
     }
 
     if (a.diaryDays >= 2 && a.goodMoments.length === 0) {
-      out.push('В дневнике есть записи, но ни одного хорошего момента. Даже мелочи («вышел на улицу», «вкусный чай») помогают врачу увидеть динамику.');
+      add('В дневнике есть записи, но ни одного хорошего момента. Даже мелочи («вышел на улицу», «вкусный чай») помогают врачу увидеть динамику.', []);
     }
 
     if (a.gaps.length >= 3) {
-      out.push('Пропущено ' + a.gaps.length + ' ' + U.plural(a.gaps.length, 'день', 'дня', 'дней') + ' внутри периода — картина может быть неполной.');
+      add('Пропущено ' + a.gaps.length + ' ' + U.plural(a.gaps.length, 'день', 'дня', 'дней') + ' внутри периода — картина может быть неполной.', a.gaps);
     }
 
-    return out;
+    return finish();
   }
 
   /** Тема вопроса для смыслового дубля: «тревога» в дневнике и высокая тревога — один вопрос. */

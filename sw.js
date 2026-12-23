@@ -1,5 +1,5 @@
 /* Офлайн-режим: кэшируем оболочку приложения. */
-const CACHE = 'mooddiary-v22';
+const CACHE = 'mooddiary-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const ASSETS = [
   './js/history.js',
   './js/report.js',
   './js/visits.js',
+  './js/plan.js',
+  './js/help.js',
   './js/triad.js',
   './js/settings.js',
   './js/app.js',

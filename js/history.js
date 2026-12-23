@@ -5,9 +5,33 @@
   const U = D.util;
 
   let query = ''; // сохраняется, пока экран открыт
+  let medFilter = '';
 
   function norm(s) {
     return String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е');
+  }
+
+  /** Названия лекарств из настроек и записей — для фильтра истории. */
+  function medNames(dates) {
+    const map = new Map();
+    const add = name => {
+      const raw = String(name || '').trim();
+      if (!raw) return;
+      const key = norm(raw);
+      if (!map.has(key)) map.set(key, raw);
+    };
+    (D.store.settings().meds || []).forEach(m => add(m && m.name));
+    (dates || []).forEach(d => {
+      const e = D.store.entry(d);
+      (e.meds || []).forEach(m => add(m && m.name));
+    });
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'ru'));
+  }
+
+  function medPass(e) {
+    if (!medFilter) return true;
+    const key = norm(medFilter).trim();
+    return (e.meds || []).some(m => norm(m && m.name).trim() === key);
   }
 
   function moodClass(v) {
@@ -178,8 +202,17 @@
   }
 
   function filtered(dates, tokens) {
-    if (!tokens.length) return dates;
-    return dates.filter(d => matchEntry(D.store.entry(d), tokens).match);
+    const needMed = !!medFilter;
+    if (!tokens.length && !needMed) return dates;
+    return dates.filter(d => {
+      const e = D.store.entry(d);
+      if (needMed && !medPass(e)) return false;
+      return tokens.length ? matchEntry(e, tokens).match : true;
+    });
+  }
+
+  function isFiltering(tokens) {
+    return !!(tokens.length || medFilter);
   }
 
   function foundText(count, total, searching) {
@@ -193,6 +226,10 @@
 
     let html = '<div class="view-head"><h1>История</h1>' +
       '<p class="sub">' + (dates.length ? 'Записей: ' + dates.length : 'Пока пусто') + '</p></div>';
+
+    html += '<div class="quick-links">' +
+      '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
+      '</div>';
 
     // переход к произвольной дате
     html += '<div class="card jump-card"><label class="field"><span>Открыть день</span>' +
@@ -211,13 +248,22 @@
 
     const tokens = tokensOf(query);
     const list = filtered(dates, tokens);
+    const meds = medNames(dates);
+    if (medFilter && !meds.some(m => norm(m) === norm(medFilter))) medFilter = '';
     html += '<div class="card hist-search-card"><label class="field"><span>Поиск по записям</span>' +
       '<div class="hist-search-line"><input type="search" class="inp" id="histSearch" autocomplete="off" ' +
       'placeholder="Слово, тема или фраза — например: тревога, деньги" value="' + U.esc(query) + '">' +
       (query ? '<button type="button" class="btn hist-search-clear" data-hist-clear aria-label="Очистить поиск">×</button>' : '') +
       '</div></label>' +
       '<p class="hint">Ищет по темам жалоб, пояснениям, дневнику, лекарствам, хорошим моментам и вопросам врачу.</p>' +
-      '<div class="hist-found" id="histFound">' + foundText(list.length, dates.length, !!tokens.length) + '</div></div>';
+      (meds.length
+        ? '<label class="field hist-med-field"><span>Дни с лекарством</span>' +
+          '<select class="inp" id="histMed"><option value="">Все лекарства</option>' +
+          meds.map(m => '<option value="' + U.esc(m) + '"' +
+            (norm(m) === norm(medFilter) ? ' selected' : '') + '>' + U.esc(m) + '</option>').join('') +
+          '</select></label>'
+        : '') +
+      '<div class="hist-found" id="histFound">' + foundText(list.length, dates.length, isFiltering(tokens)) + '</div></div>';
 
     html += '<div id="histResults">' + listHtml(list, tokens, today) + '</div>';
 
@@ -231,7 +277,7 @@
     const host = container.querySelector('#histResults');
     if (host) host.innerHTML = listHtml(list, tokens, U.todayISO());
     const found = container.querySelector('#histFound');
-    if (found) found.textContent = foundText(list.length, dates.length, !!tokens.length);
+    if (found) found.textContent = foundText(list.length, dates.length, isFiltering(tokens));
     const clear = container.querySelector('.hist-search-clear');
     const line = container.querySelector('.hist-search-line');
     if (clear && !query && line) clear.remove();
@@ -247,6 +293,16 @@
     }
   }
 
+  function resetFilters(container, focus) {
+    query = '';
+    medFilter = '';
+    const inp = container.querySelector('#histSearch');
+    if (inp) { inp.value = ''; if (focus) inp.focus(); }
+    const sel = container.querySelector('#histMed');
+    if (sel) sel.value = '';
+    refresh(container, D.store.dates().filter(d => D.store.hasEntry(d)));
+  }
+
   function bind(container, signal) {
     container.addEventListener('input', ev => {
       if (ev.target.id !== 'histSearch') return;
@@ -255,14 +311,16 @@
       refresh(container, dates);
     }, { signal });
 
+    container.addEventListener('change', ev => {
+      if (ev.target.id !== 'histMed') return;
+      medFilter = ev.target.value;
+      refresh(container, D.store.dates().filter(d => D.store.hasEntry(d)));
+    }, { signal });
+
     container.addEventListener('click', ev => {
       const clear = ev.target.closest('[data-hist-clear]');
       if (clear) {
-        query = '';
-        const inp = container.querySelector('#histSearch');
-        if (inp) { inp.value = ''; inp.focus(); }
-        const dates = D.store.dates().filter(d => D.store.hasEntry(d));
-        refresh(container, dates);
+        resetFilters(container, true);
         return;
       }
       const btn = ev.target.closest('#jumpBtn');

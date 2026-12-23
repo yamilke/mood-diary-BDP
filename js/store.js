@@ -355,13 +355,52 @@
         reportDays: 14,
         reportCompact: false, // отчёт «на одну страницу»
         introDone: false,     // подсказки первого запуска закрыты
+        largeFont: false,     // крупный шрифт
         triadMode: 'cbt',
         meds: []   // [{id, name, dose}]
       },
       entries: {}, // { 'YYYY-MM-DD': entry }
       visits: [],  // [{ id, date, doctor, changes, said, next }]
+      plan: defaultPlan(), // план на трудный момент
       learning: defaultLearning()
     };
+  }
+
+  /* ---------- План на трудный момент ---------- */
+
+  function defaultPlan() {
+    return {
+      signs: '',      // ранние признаки, что становится тяжелее
+      helps: '',      // что помогает
+      notHelps: '',   // что не помогает / делает хуже
+      remove: '',     // что убрать подальше на это время
+      phrases: [],    // свои фразы, которые помогают
+      contacts: []    // [{ name, phone }]
+    };
+  }
+
+  const PLAN_TEXT_KEYS = ['signs', 'helps', 'notHelps', 'remove'];
+
+  function normalizePlan(raw) {
+    const out = defaultPlan();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const k of PLAN_TEXT_KEYS) out[k] = raw[k] == null ? '' : String(raw[k]);
+    out.phrases = cleanTags(raw.phrases);
+    out.contacts = Array.isArray(raw.contacts)
+      ? raw.contacts.filter(c => c && typeof c === 'object' && !Array.isArray(c)).map(c => ({
+          name: c.name == null ? '' : String(c.name).trim(),
+          phone: c.phone == null ? '' : String(c.phone).trim()
+        })).filter(c => c.name || c.phone)
+      : [];
+    return out;
+  }
+
+  function planHasContent(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+    if (PLAN_TEXT_KEYS.some(k => String(p[k] || '').trim())) return true;
+    if (Array.isArray(p.phrases) && p.phrases.some(x => String(x || '').trim())) return true;
+    if (Array.isArray(p.contacts) && p.contacts.some(c => c && (String(c.name || '').trim() || String(c.phone || '').trim()))) return true;
+    return false;
   }
 
   /** Локальная настройка алгоритма под пользователя (без ИИ и сети). */
@@ -707,6 +746,7 @@
         s.entries[date] = out;
       }
       s.visits = normalizeVisits(parsed.visits);
+      s.plan = normalizePlan(parsed.plan);
       return s;
     },
 
@@ -776,6 +816,18 @@
       this.save();
     },
 
+    /* ---------- план на трудный момент ---------- */
+
+    plan() {
+      return normalizePlan(this.state.plan);
+    },
+
+    savePlan(plan) {
+      this.state.plan = normalizePlan(plan);
+      this.save();
+      return this.state.plan;
+    },
+
     /** Даты записей, по убыванию. */
     dates() {
       return Object.keys(this.state.entries).sort().reverse();
@@ -808,6 +860,52 @@
       }, null, 2);
     },
 
+    /** Таблица всех записей для Excel / Google Таблиц: CSV с BOM, разделитель «;». */
+    exportCSV() {
+      const header = ['Дата', 'Настроение', 'Тревога', 'Энергия', 'Раздражительность',
+        'Сон (ч)', 'Качество сна', 'Пробуждения', 'Лёг', 'Встал', 'Аппетит', 'Паника',
+        'Лекарства', 'Жалобы', 'Темы настроения', 'Хорошие моменты', 'Дневник', 'Вопросы врачу'];
+      const clean = v => String(v == null ? '' : v).replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+      const cell = v => {
+        const s = clean(v);
+        return /[";]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const numCell = v => (typeof v === 'number' && isFinite(v) ? String(v) : '');
+      const hoursCell = v => (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : '');
+      const rows = [header];
+      const dates = this.dates().slice().reverse(); // по возрастанию даты
+      for (const d of dates) {
+        const e = normalizeEntry(this.state.entries[d], d);
+        const meds = (e.meds || []).map(m =>
+          [m.name, m.dose, m.time].map(clean).filter(Boolean).join(' ')).filter(Boolean).join(', ');
+        const complaints = (e.complaints || []).map(c => {
+          const detail = e.complaintDetails && e.complaintDetails[c] ? clean(e.complaintDetails[c]) : '';
+          return detail ? c + ': ' + detail : c;
+        }).join('; ');
+        rows.push([
+          d,
+          numCell(e.mood),
+          numCell(e.anxiety),
+          numCell(e.energy),
+          numCell(e.irritability),
+          hoursCell(e.sleep && e.sleep.hours),
+          numCell(e.sleep && e.sleep.quality),
+          numCell(e.sleep && e.sleep.awakenings),
+          e.sleep && e.sleep.bed,
+          e.sleep && e.sleep.wake,
+          e.appetite,
+          e.panic ? 'да' : '',
+          meds,
+          complaints,
+          (e.moodTags || []).join(', '),
+          (e.good || []).join('; '),
+          e.diary,
+          (e.questions || []).join('; ')
+        ]);
+      }
+      return '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n') + '\r\n';
+    },
+
     importJSON(text) {
       const parsed = JSON.parse(text);
       const data = parsed && parsed.data ? parsed.data : parsed;
@@ -831,6 +929,7 @@
     moodTags, complaintTags, appetites, dreamMemory, psychoticDurations, choiceHooks,
     sideEffectTerms, sideEffectAliases,
     blankEntry, normalizeEntry,
-    blankVisit, normalizeVisit
+    blankVisit, normalizeVisit,
+    blankPlan: defaultPlan, normalizePlan, planHasContent
   };
 })();
