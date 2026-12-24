@@ -83,12 +83,38 @@
   }
 
   function section(id, title, preview, body, open) {
-    return '<details class="card entry-section" data-section="' + id + '"' + (open ? ' open' : '') + '>' +
+    return '<details class="card entry-section" id="section-' + id + '" data-section="' + id + '"' + (open ? ' open' : '') + '>' +
       '<summary><span class="card-title">' + title + '</span>' +
       '<span class="card-preview" data-preview="' + id + '">' + U.esc(preview || '') + '</span>' +
       '</summary>' +
       '<div class="card-body">' + body + '</div>' +
       '</details>';
+  }
+
+  // Разделы «Дополнить день»: не стопка карточек, а компактные плитки.
+  const SECTION_TILES = [
+    { id: 'mood', label: 'Настроение' },
+    { id: 'sleep', label: 'Сон' },
+    { id: 'meds', label: 'Лекарства' },
+    { id: 'complaints', label: 'Жалобы' },
+    { id: 'good', label: 'Хорошие моменты' },
+    { id: 'questions', label: 'Вопросы врачу' },
+    { id: 'extra', label: 'Дополнительно' }
+  ];
+
+  function sectionTilesHtml() {
+    return '<div class="section-nav" data-section-nav>' +
+      '<div class="section-nav-head">' +
+      '<span class="section-nav-title">Дополнить день</span>' +
+      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>9</span></span>' +
+      '</div>' +
+      '<div class="section-tiles">' +
+      SECTION_TILES.map(t =>
+        '<button type="button" class="section-tile" data-section-toggle="' + t.id + '" aria-expanded="false" aria-controls="section-' + t.id + '">' +
+        '<span class="section-tile-name">' + t.label + '</span>' +
+        '<span class="section-tile-meta" data-tile-meta="' + t.id + '"></span>' +
+        '</button>').join('') +
+      '</div></div>';
   }
 
   function textarea(field, value, placeholder, rows) {
@@ -393,6 +419,8 @@
     const pct = Math.round(p.count / p.total * 100);
     const cnt = box.querySelector('[data-progress-count]');
     if (cnt) cnt.textContent = String(p.count);
+    const tot = box.querySelector('[data-progress-total]');
+    if (tot) tot.textContent = String(p.total);
     const pctEl = box.querySelector('[data-progress-pct]');
     if (pctEl) pctEl.textContent = pct + '%';
     const fill = box.querySelector('[data-progress-fill]');
@@ -444,7 +472,7 @@
         ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
           '<div class="card-body"><ul class="intro-list">' +
           '<li>Оцени настроение и тревогу от 0 до 10 — нажми цифру или подвинь ползунок.</li>' +
-          '<li>Ниже раскрывай разделы и отмечай, что было. Обязательных полей нет.</li>' +
+          '<li>Ниже запиши мысль в дневник или открой нужный раздел плиткой. Обязательных полей нет.</li>' +
           '<li>Всё сохраняется само на этом телефоне. Отчёт для врача — во вкладке «Отчёт».</li>' +
           '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
         : '') +
@@ -463,13 +491,6 @@
       '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>' +
 
-      (isToday
-        ? '<div class="day-progress" data-day-progress>' +
-          '<div class="day-progress-top"><span>Заполнено <b data-progress-count>0</b> из 9 разделов</span>' +
-          '<span class="day-progress-pct" data-progress-pct>0%</span></div>' +
-          '<div class="day-progress-bar"><div class="day-progress-fill" data-progress-fill></div></div></div>'
-        : '') +
-
       '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +
 
       '<div class="card card-static">' +
@@ -479,6 +500,14 @@
       sliderHtml('mood', e.mood) +
       sliderHtml('anxiety', e.anxiety) +
       '</div></div>' +
+
+      '<div class="card card-static diary-card">' +
+      '<div class="card-head"><span class="card-title">Дневник</span></div>' +
+      '<div class="card-body">' +
+      textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 3) +
+      '</div></div>' +
+
+      sectionTilesHtml() +
 
       section('mood', 'Настроение и что повлияло', moodPreview,
         chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
@@ -503,11 +532,6 @@
         '<div class="q">Помнишь сон?</div>' +
         chipGroup('sleep.remember', D.data.dreamMemory, e.sleep.remember ? [e.sleep.remember] : [], { single: true, small: true }) +
         textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3),
-        false) +
-
-      section('diary', 'Свободный дневник', '',
-        '<p class="hint">Пиши как есть, без правил. Приложение ищет в тексте упоминания побочек и состояний и предлагает вопросы врачу.</p>' +
-        textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 8),
         false) +
 
       section('meds', 'Лекарства', medPreview,
@@ -685,6 +709,28 @@
 
   /* ---------- превью и состояние ---------- */
 
+  function updateTileMeta(container, e) {
+    const set = (id, text) => {
+      const el = container.querySelector('[data-tile-meta="' + id + '"]');
+      if (el) el.textContent = text || '';
+    };
+    const cnt = n => n > 0 ? String(n) : '';
+    const hasText = v => String(v || '').trim() !== '';
+    set('mood', cnt((e.moodTags || []).length) || (hasText(e.moodWhy) ? 'есть' : ''));
+    const sl = e.sleep || {};
+    set('sleep', isNum(sl.hours) ? U.num(sl.hours) + ' ч' :
+      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember)) ? 'есть' : '');
+    set('meds', cnt((e.meds || []).filter(m => m && ['name', 'dose', 'time'].some(k => hasText(m[k]))).length));
+    const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
+    set('complaints', cnt((e.complaints || []).length) ||
+      (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
+    set('good', cnt((e.good || []).filter(Boolean).length));
+    set('questions', cnt((e.questions || []).filter(Boolean).length));
+    const extra = isNum(e.energy) || isNum(e.irritability) || hasText(e.appetite) || e.panic || e.psychotic ||
+      hasText(e.panicNote) || hasText(e.psychoticNote);
+    set('extra', extra ? 'есть' : '');
+  }
+
   function updatePreviews(container, date) {
     const e = collect(container, date);
     const set = (id, text) => {
@@ -707,6 +753,7 @@
       e.psychotic ? 'психотические симптомы' : ''
     ].filter(Boolean).join(' · '));
     updateProgress(container, e);
+    updateTileMeta(container, e);
   }
 
   /* ---------- сохранение ---------- */
@@ -789,6 +836,26 @@
     };
 
     const opts = { signal };
+    const syncSectionNav = () => {
+      container.querySelectorAll('[data-section-toggle]').forEach(btn => {
+        const id = btn.getAttribute('data-section-toggle');
+        const det = container.querySelector('details.entry-section[data-section="' + id + '"]');
+        const open = !!(det && det.open);
+        btn.classList.toggle('is-on', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    };
+    container.querySelectorAll('details.entry-section').forEach(det => {
+      det.addEventListener('toggle', () => {
+        if (det.open) {
+          container.querySelectorAll('details.entry-section').forEach(other => {
+            if (other !== det && other.open) other.open = false;
+          });
+        }
+        syncSectionNav();
+      }, opts);
+    });
+
     container.addEventListener('input', onInput, opts);
     container.addEventListener('change', onInput, opts);
     container.addEventListener('keydown', ev => {
@@ -802,6 +869,30 @@
     }, opts);
 
     container.addEventListener('click', ev => {
+      // плитка раздела: открыть только один раздел (или свернуть его)
+      const sectionToggle = ev.target.closest('[data-section-toggle]');
+      if (sectionToggle) {
+        const id = sectionToggle.getAttribute('data-section-toggle');
+        const det = container.querySelector('details.entry-section[data-section="' + id + '"]');
+        if (!det) return;
+        const willOpen = !det.open;
+        container.querySelectorAll('details.entry-section').forEach(other => {
+          other.open = (other === det) ? willOpen : false;
+        });
+        syncSectionNav();
+        if (willOpen) {
+          // оставляем панель разделов под шапкой, чтобы был виден и вход, и начало раздела
+          const nav = container.querySelector('[data-section-nav]');
+          const bar = document.querySelector('.topbar');
+          const offset = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+          if (nav) {
+            const top = nav.getBoundingClientRect().top + window.scrollY - offset;
+            window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+          }
+        }
+        return;
+      }
+
       // закрыть подсказки первого запуска
       const introDone = ev.target.closest('[data-intro-done]');
       if (introDone) {
