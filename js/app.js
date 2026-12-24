@@ -78,6 +78,7 @@
       analysis: () => D.views.analysis.render(view, signal),
       report: () => D.views.report.render(view, signal),
       visits: () => D.views.visits.render(view, signal),
+      chains: () => D.views.chains.render(view, signal),
       help: () => D.views.help.render(view, signal),
       plan: () => D.views.plan.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
@@ -104,7 +105,7 @@
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
       triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', visits: 'Приёмы у врача',
-      help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
+      chains: 'Разбор ситуации', help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
     })[name] + ' · Дневник состояния';
   }
 

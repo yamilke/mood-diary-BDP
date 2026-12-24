@@ -801,6 +801,68 @@ html.big-font body { zoom: 1.13; }
 /* ===== Печать / PDF ===== */
 @page { size: A4; margin: 14mm 12mm; }
 
+/* ===== Состояние: эмоции, порывы, навыки (v28) ===== */
+.score05-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; }
+.score05-row { display: flex; align-items: center; gap: 10px; }
+.score05-label { flex: 0 0 34%; font-size: 14px; color: var(--text); }
+.score05-btns { display: flex; flex: 1; gap: 4px; }
+.score05-btn {
+  flex: 1; min-width: 0; height: 34px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.score05-btn:active { transform: scale(.96); }
+.score05-btn.is-on { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.urge-acts { margin-top: 10px; }
+.urge-acts .checkline { margin: 8px 0; }
+.urge-acts .checkline span { font-size: 14px; }
+
+/* ===== Разбор ситуации (v28) ===== */
+.chain-intro .card-body { display: flex; flex-direction: column; gap: 10px; }
+.chain-card { margin-bottom: 10px; }
+.chain-card > summary { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px; cursor: pointer; }
+.chain-card .card-preview { margin-left: auto; color: var(--muted); font-size: 13px; }
+.chain-head { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 6px; }
+.chain-date { flex: 1; margin: 0; }
+.chain-field { margin: 10px 0; }
+.chain-hint { margin-bottom: 12px; }
+.chain-note { margin-top: 12px; }
+.chain-empty { padding: 22px 16px; }
+
+/* ===== Навыки ДБТ (v28) ===== */
+.skill-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.skill-item { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.skill-item > summary {
+  display: flex; align-items: baseline; gap: 8px; padding: 11px 12px; cursor: pointer;
+  list-style: none;
+}
+.skill-item > summary::-webkit-details-marker { display: none; }
+.skill-title { font-size: 14px; font-weight: 600; }
+.skill-tag { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
+.skill-body { padding: 0 14px 12px; }
+.skill-steps { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.skill-steps li { margin: 4px 0; }
+
+/* ===== Отчёт: эмоции, порывы, навыки, разборы (v28) ===== */
+.emo-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.emo-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.emo-label { flex: 0 0 30%; color: var(--text); }
+.emo-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.emo-bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.emo-val { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.urge-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.urge-row { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.urge-label { font-weight: 600; }
+.urge-days { color: var(--muted); }
+.urge-act { color: var(--bad); }
+.skill-used-list { margin: 6px 0 12px; padding-left: 18px; font-size: 14px; }
+.skill-used-list li { margin: 3px 0; }
+.chain-rep-list, .chain-rep { font-size: 14px; }
+.chain-rep { margin-bottom: 10px; }
+.plan-top { margin-bottom: 12px; }
+
 @media print {
   :root, :root[data-theme="dark"] {
     --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --text: #111; --muted: #444;

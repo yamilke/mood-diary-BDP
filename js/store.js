@@ -25,6 +25,25 @@
   const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
   const choiceHooks = ['Прошлое', 'Будущее', 'История о себе', 'Причины', 'Правила', 'Суждения'];
 
+  // Порывы и эмоции из дневника ДБТ: оценка 0–5, а не диагноз.
+  const urges = [
+    { key: 'suicide', label: 'Мысли о смерти или причинении вреда себе', act: 'Было действие: попытка или подготовка' },
+    { key: 'selfharm', label: 'Порыв навредить себе', act: 'Было действие: нанёс(ла) себе вред' },
+    { key: 'substances', label: 'Тяга к алкоголю или веществам', act: 'Употреблял(а) алкоголь или вещества' }
+  ];
+  const emotions = [
+    { key: 'shame', label: 'Стыд' },
+    { key: 'anger', label: 'Гнев' },
+    { key: 'fear', label: 'Страх' },
+    { key: 'sadness', label: 'Грусть' },
+    { key: 'emptiness', label: 'Пустота' },
+    { key: 'joy', label: 'Радость' }
+  ];
+  // Навыки ДБТ и простые техники из «Стало тяжело». Короткие названия для чипов.
+  const dbtSkills = ['TIPP', 'ACCEPTS', 'самоуспокоение 5 чувств', 'противоположное действие',
+    'проверка фактов', 'радикальное принятие', 'DEAR MAN', 'GIVE', 'FAST', 'PLEASE', 'валидация',
+    'дыхание 4–4–4–4', 'заземление 5–4–3–2–1'];
+
   // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
   const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
     'тревожные мысли', 'паника', 'апатия', 'подавленность', 'раздражительность',
@@ -363,7 +382,8 @@
       },
       entries: {}, // { 'YYYY-MM-DD': entry }
       visits: [],  // [{ id, date, doctor, changes, said, next }]
-      plan: defaultPlan(), // план на трудный момент
+      chains: [],  // разборы ситуаций (анализ поведенческой цепочки)
+      plan: defaultPlan(), // план на трудный момент и безопасности
       learning: defaultLearning()
     };
   }
@@ -372,16 +392,20 @@
 
   function defaultPlan() {
     return {
-      signs: '',      // ранние признаки, что становится тяжелее
+      signs: '',      // признаки кризиса
+      steps: '',      // шаги, что делать по порядку
       helps: '',      // что помогает
       notHelps: '',   // что не помогает / делает хуже
-      remove: '',     // что убрать подальше на это время
+      people: '',     // люди и места, где спокойнее
+      pros: '',       // профессионалы и службы помощи
+      remove: '',     // ограничить доступ к средствам
+      reasons: '',    // ради чего остаться / ценности
       phrases: [],    // свои фразы, которые помогают
       contacts: []    // [{ name, phone }]
     };
   }
 
-  const PLAN_TEXT_KEYS = ['signs', 'helps', 'notHelps', 'remove'];
+  const PLAN_TEXT_KEYS = ['signs', 'steps', 'helps', 'notHelps', 'people', 'pros', 'remove', 'reasons'];
 
   function normalizePlan(raw) {
     const out = defaultPlan();
@@ -580,6 +604,77 @@
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
 
+  /* ---------- разбор ситуации (анализ поведенческой цепочки) ---------- */
+
+  const CHAIN_TEXT_KEYS = ['vulnerability', 'event', 'thoughts', 'emotions', 'body',
+    'urge', 'action', 'consequences', 'skill', 'next'];
+
+  function blankChain(date) {
+    const out = { id: '', date: date || U.todayISO(), createdAt: null };
+    for (const k of CHAIN_TEXT_KEYS) out[k] = '';
+    return out;
+  }
+
+  function chainHasContent(c) {
+    return !!c && CHAIN_TEXT_KEYS.some(k => String(c[k] || '').trim());
+  }
+
+  function normalizeChain(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const date = typeof raw.date === 'string' && U.isISODate(raw.date) ? raw.date : '';
+    if (!date) return null;
+    const out = {
+      id: raw.id != null && String(raw.id).trim() ? String(raw.id) : U.uid(),
+      date,
+      createdAt: raw.createdAt != null && isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : null
+    };
+    for (const k of CHAIN_TEXT_KEYS) out[k] = raw[k] == null ? '' : String(raw[k]);
+    return chainHasContent(out) ? out : null;
+  }
+
+  function normalizeChains(raw) {
+    if (!Array.isArray(raw)) return [];
+    const ids = new Set();
+    const out = [];
+    for (const item of raw) {
+      const c = normalizeChain(item);
+      if (!c) continue;
+      if (ids.has(c.id)) c.id = U.uid();
+      ids.add(c.id);
+      out.push(c);
+    }
+    return out.sort((a, b) =>
+      (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) ||
+      (Number(b.createdAt || 0) - Number(a.createdAt || 0)));
+  }
+
+  /** Оценка 0–5 целым числом; пусто/мусор → null. */
+  function score05(v) {
+    const n = typeof v === 'number' ? v : parseFloat(v);
+    if (!isFinite(n)) return null;
+    return U.clamp(Math.round(n), 0, 5);
+  }
+
+  function blankScores(defs) {
+    const out = {};
+    defs.forEach(d => { out[d.key] = null; });
+    return out;
+  }
+
+  function normalizeScores(raw, defs) {
+    const out = {};
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    defs.forEach(d => { out[d.key] = score05(src[d.key]); });
+    return out;
+  }
+
+  function normalizeActs(raw) {
+    const out = {};
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    urges.forEach(d => { out[d.key] = !!src[d.key]; });
+    return out;
+  }
+
   function blankEntry(date) {
     return {
       date: date,
@@ -599,6 +694,10 @@
       symptomDetails: {},  // устаревшее поле (мигрирует в complaintDetails)
       energy: null,
       irritability: null,
+      emotions: blankScores(emotions), // 0–5: стыд, гнев, страх, грусть, пустота, радость
+      urges: blankScores(urges),       // 0–5: суицид, самоповреждение, вещества
+      urgeActs: normalizeActs({}),     // было ли действие по каждому порыву
+      skillsUsed: [],                  // навыки, которые помогли сегодня
       appetite: '',
       panic: false,
       panicNote: '',
@@ -722,6 +821,11 @@
     out.psychoticNote = typeof e.psychoticNote === 'string' ? e.psychoticNote : (e.psychoticNote == null ? '' : String(e.psychoticNote));
     out.psychoticDuration = typeof e.psychoticDuration === 'string' ? e.psychoticDuration.trim() : '';
     out.psychoticNight = !!e.psychoticNight;
+    // состояние: эмоции и порывы 0–5, действия и использованные навыки
+    out.emotions = normalizeScores(e.emotions, emotions);
+    out.urges = normalizeScores(e.urges, urges);
+    out.urgeActs = normalizeActs(e.urgeActs);
+    out.skillsUsed = cleanTags(e.skillsUsed);
     return out;
   }
 
@@ -785,6 +889,7 @@
         s.entries[date] = out;
       }
       s.visits = normalizeVisits(parsed.visits);
+      s.chains = normalizeChains(parsed.chains);
       s.plan = normalizePlan(parsed.plan);
       return s;
     },
@@ -855,6 +960,46 @@
       this.save();
     },
 
+    /* ---------- разбор ситуации ---------- */
+
+    /** Все разборы, новые сначала. */
+    chains() {
+      return normalizeChains(this.state.chains);
+    },
+
+    /** Сохранить разбор; пустой (без текста) — удалить, если он уже был. */
+    saveChain(chain) {
+      if (!chain || typeof chain !== 'object') return false;
+      const list = Array.isArray(this.state.chains) ? this.state.chains.slice() : [];
+      const idx = list.findIndex(c => c && c.id === chain.id);
+      const nc = normalizeChain(chain);
+      if (!nc) {
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          this.state.chains = list;
+          this.save();
+        }
+        return false;
+      }
+      if (idx >= 0) list[idx] = nc;
+      else list.push(nc);
+      this.state.chains = list;
+      this.save();
+      return true;
+    },
+
+    /** Заменить список разборов целиком (удобно для автосохранения формы). */
+    setChains(list) {
+      this.state.chains = normalizeChains(list);
+      this.save();
+      return this.state.chains;
+    },
+
+    deleteChain(id) {
+      this.state.chains = (this.state.chains || []).filter(c => c && c.id !== id);
+      this.save();
+    },
+
     /* ---------- план на трудный момент ---------- */
 
     plan() {
@@ -903,7 +1048,9 @@
     exportCSV() {
       const header = ['Дата', 'Настроение', 'Тревога', 'Энергия', 'Раздражительность',
         'Сон (ч)', 'Качество сна', 'Пробуждения', 'Лёг', 'Встал', 'Аппетит', 'Паника',
-        'Лекарства', 'Жалобы', 'Темы настроения', 'Хорошие моменты', 'Дневник', 'Вопросы врачу'];
+        'Лекарства', 'Жалобы', 'Темы настроения', 'Хорошие моменты', 'Дневник', 'Вопросы врачу',
+        'Порыв: мысли о смерти', 'Порыв: навредить себе', 'Порыв: вещества', 'Было действие',
+        'Стыд', 'Гнев', 'Страх', 'Грусть', 'Пустота', 'Радость', 'Навыки'];
       const clean = v => String(v == null ? '' : v).replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
       const cell = v => {
         const s = clean(v);
@@ -946,7 +1093,18 @@
           moodTagsCell,
           (e.good || []).join('; '),
           e.diary,
-          (e.questions || []).join('; ')
+          (e.questions || []).join('; '),
+          numCell(e.urges && e.urges.suicide),
+          numCell(e.urges && e.urges.selfharm),
+          numCell(e.urges && e.urges.substances),
+          urges.filter(u => e.urgeActs && e.urgeActs[u.key]).map(u => u.act).join('; '),
+          numCell(e.emotions && e.emotions.shame),
+          numCell(e.emotions && e.emotions.anger),
+          numCell(e.emotions && e.emotions.fear),
+          numCell(e.emotions && e.emotions.sadness),
+          numCell(e.emotions && e.emotions.emptiness),
+          numCell(e.emotions && e.emotions.joy),
+          (e.skillsUsed || []).join('; ')
         ]);
       }
       return '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n') + '\r\n';
@@ -981,9 +1139,11 @@
   D.store = store;
   D.data = {
     moodTags, complaintTags, appetites, dreamMemory, psychoticDurations, choiceHooks,
+    urges, emotions, dbtSkills,
     sideEffectTerms, sideEffectAliases,
     blankEntry, normalizeEntry,
     blankVisit, normalizeVisit,
+    blankChain, normalizeChain, chainHasContent,
     blankPlan: defaultPlan, normalizePlan, planHasContent
   };
 })();

@@ -206,6 +206,77 @@
     }).filter(Boolean).join('') + '</div>';
   }
 
+  /** Эмоции 0–5 за период: среднее и максимум. */
+  function emotionsHtml(summary) {
+    const defs = D.data.emotions || [];
+    let maxSeen = 0;
+    const cells = defs.map(d => {
+      const s = summary && summary[d.key];
+      if (!s || !s.n) return '';
+      if (s.max != null) maxSeen = Math.max(maxSeen, s.max);
+      return '<div class="emo-row"><span class="emo-label">' + U.esc(d.label) + '</span>' +
+        '<span class="emo-bar"><i style="width:' + Math.round((s.avg || 0) / 5 * 100) + '%"></i></span>' +
+        '<span class="emo-val">' + U.num(s.avg) + ' / макс ' + s.max + '</span></div>';
+    }).filter(Boolean).join('');
+    return cells ? '<div class="emo-list">' + cells + '</div>' : '';
+  }
+
+  /** Порывы 0–5: сколько дней были и когда было действие. */
+  function urgesHtml(summary) {
+    const rows = [];
+    for (const u of Object.values(summary || {})) {
+      if (!u.days.length && !u.actDates.length) continue;
+      let line = '<span class="urge-label">' + U.esc(u.label) + '</span>' +
+        '<span class="urge-days">' + u.days.length + ' ' + U.plural(u.days.length, 'день', 'дня', 'дней') +
+        (u.max != null ? ', макс ' + u.max + '/5' : '') + '</span>';
+      if (u.actDates.length) {
+        line += '<span class="urge-act">было действие: ' + u.actDates.length + ' ' +
+          U.plural(u.actDates.length, 'день', 'дня', 'дней') + '</span>';
+      }
+      rows.push('<div class="urge-row">' + line + '</div>');
+    }
+    return rows.length ? '<div class="urge-list">' + rows.join('') + '</div>' : '';
+  }
+
+  function skillsUsedHtml(list) {
+    if (!list || !list.length) return '';
+    return '<ul class="skill-used-list">' + list.map(s =>
+      '<li>' + U.esc(s.label) + ' <span class="good-date">' + s.days + ' ' +
+      U.plural(s.days, 'день', 'дня', 'дней') + '</span></li>').join('') + '</ul>';
+  }
+
+  const CHAIN_LABELS = [
+    ['vulnerability', 'Уязвимость'],
+    ['event', 'Событие'],
+    ['thoughts', 'Мысли'],
+    ['emotions', 'Эмоции'],
+    ['body', 'Тело'],
+    ['urge', 'Порыв'],
+    ['action', 'Действие'],
+    ['consequences', 'Последствия'],
+    ['skill', 'Навык'],
+    ['next', 'Что попробую']
+  ];
+
+  function chainRows(c) {
+    const rows = [];
+    for (const [key, label] of CHAIN_LABELS) {
+      const val = String(c[key] || '').trim();
+      if (val) rows.push({ label, val });
+    }
+    return rows;
+  }
+
+  function chainsHtml(list) {
+    return '<div class="chain-rep-list">' + (list || []).map(c => {
+      const rows = chainRows(c);
+      if (!rows.length) return '';
+      return '<div class="chain-rep"><div class="triad-rep-date">' + U.fmtDate(c.date) + '</div>' +
+        rows.map(r => '<div class="triad-rep-row"><span class="triad-rep-label">' + r.label + ':</span> ' +
+          U.esc(r.val) + '</div>').join('') + '</div>';
+    }).filter(Boolean).join('') + '</div>';
+  }
+
   /** Даты-якоря: нажатие открывает запись за этот день. */
   function linkDatesHtml(dates, limit) {
     const list = (dates || []).filter(d => U.isISODate(d));
@@ -271,9 +342,13 @@
       if (s) rows.push({ label, val: s });
     };
     add('Ранние признаки', plan.signs);
+    add('Что делать по шагам', plan.steps);
     add('Что помогает', plan.helps);
     add('Что не помогает', plan.notHelps);
-    add('Убрать подальше', plan.remove);
+    add('Люди и места', plan.people);
+    add('Профессионалы и службы', plan.pros);
+    add('Ограничить доступ к средствам', plan.remove);
+    add('Ради чего остаться', plan.reasons);
     if (plan.phrases && plan.phrases.length) add('Мои фразы', plan.phrases.join(' · '));
     if (plan.contacts && plan.contacts.length) {
       const list = plan.contacts.map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
@@ -344,6 +419,33 @@
         '<span class="card-preview">' + a.psychoticDays + ' ' + U.plural(a.psychoticDays, 'день', 'дня', 'дней') + '</span></div>' +
         '<div class="card-body">' + psychoticHtml(a.psychotic) +
         '<p class="hint">Отмечено тобой в разделе «Дополнительно» — обязательно расскажи врачу.</p></div></div>';
+    }
+
+    const emoHtml = emotionsHtml(a.emotions);
+    const urgeHtml = urgesHtml(a.urges);
+    if (emoHtml || urgeHtml) {
+      html += '<details class="card"><summary><span class="card-title">Состояние: эмоции и порывы</span>' +
+        '<span class="card-preview">' + (a.urgeDays ? a.urgeDays + ' дн. с порывами' : '0–5') + '</span></summary>' +
+        '<div class="card-body">' +
+        (emoHtml ? '<div class="q">Эмоции в среднем</div>' + emoHtml : '') +
+        (urgeHtml ? '<div class="q">Порывы</div>' + urgeHtml : '') +
+        '<p class="hint">Это твои собственные оценки от 0 до 5, а не диагноз. Сильные порывы и действия — важная информация для врача; о них стоит сказать прямо.</p>' +
+        '</div></details>';
+    }
+
+    if (a.skillsUsed && a.skillsUsed.length) {
+      html += '<details class="card"><summary><span class="card-title">Навыки, которые помогали</span>' +
+        '<span class="card-preview">' + a.skillsUsed.length + '</span></summary>' +
+        '<div class="card-body">' + skillsUsedHtml(a.skillsUsed) +
+        '<p class="hint">То, что ты отмечал(а) в разделе «Состояние». Даже небольшая помощь считается — это твои рабочие способы.</p></div></details>';
+    }
+
+    if (a.chains && a.chains.length) {
+      html += '<details class="card"><summary><span class="card-title">Разборы ситуаций</span>' +
+        '<span class="card-preview">' + a.chains.length + '</span></summary>' +
+        '<div class="card-body">' + chainsHtml(a.chains) +
+        '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button>' +
+        '<p class="hint">Разбор по шагам: что было, что думал(а) и чувствовал(а), что сделал(а) и что попробовать в следующий раз.</p></div></details>';
     }
 
     const linksAll = (a.linkItems && a.linkItems.length) ? a.linkItems : ((a.links || []).map(text => ({ text, dates: [] })));
@@ -549,6 +651,21 @@
         U.plural(a.psychoticDays, 'день', 'дня', 'дней') + ' — ' + items.join('; '));
     }
 
+    if (a.urgeDays || a.urgeActDays) {
+      const bits = [];
+      for (const u of Object.values(a.urges || {})) {
+        if (!u.days.length && !u.actDates.length) continue;
+        bits.push(U.esc(u.label.toLowerCase()) + ' — ' + u.days.length + ' дн.' +
+          (u.max != null ? ', макс ' + u.max + '/5' : '') +
+          (u.actDates.length ? ', действие ' + u.actDates.length + ' дн.' : ''));
+      }
+      if (bits.length) add('Порывы', bits.join('; '));
+    }
+
+    if (a.skillsUsed && a.skillsUsed.length) {
+      add('Навыки, которые помогали', a.skillsUsed.slice(0, 6).map(s => U.esc(s.label) + ' (' + s.days + ' дн.)').join('; '));
+    }
+
     if (a.questions && a.questions.length) {
       const qs = a.questions.slice(0, qLimit).map((q, i) => (i + 1) + '. ' + U.esc(q.text));
       if (a.questions.length > qLimit) qs.push('и ещё ' + (a.questions.length - qLimit));
@@ -725,6 +842,23 @@
       html += '<div class="rep-block"><h2>Психотические симптомы</h2>' + psychoticHtml(a.psychotic) + '</div>';
     }
 
+    const emoBlock = emotionsHtml(a.emotions);
+    const urgeBlock = urgesHtml(a.urges);
+    if (emoBlock || urgeBlock) {
+      html += '<div class="rep-block"><h2>Состояние: эмоции и порывы</h2>' +
+        (emoBlock ? '<p class="rep-note">Эмоции в среднем (0–5):</p>' + emoBlock : '') +
+        (urgeBlock ? '<p class="rep-note">Порывы 0–5 (сила желания, не действие):</p>' + urgeBlock : '') +
+        '</div>';
+    }
+
+    if (a.skillsUsed && a.skillsUsed.length) {
+      html += '<div class="rep-block"><h2>Навыки, которые помогали</h2>' + skillsUsedHtml(a.skillsUsed) + '</div>';
+    }
+
+    if (a.chains && a.chains.length) {
+      html += '<div class="rep-block"><h2>Разборы ситуаций</h2>' + chainsHtml(a.chains) + '</div>';
+    }
+
     if (a.sideEffects.length) {
       html += '<div class="rep-block"><h2>Что отмечалось</h2><p class="rep-note">' +
         a.sideEffects.slice(0, 10).map(s2 => U.esc(s2.term) + ' (' + s2.count + ')').join(', ') + '.</p></div>';
@@ -815,6 +949,43 @@
         const meta = psychoticMeta(p2);
         L.push('— ' + U.fmtDateShort(p2.date) + (p2.note ? ': ' + p2.note : '') +
           (meta ? ' (' + meta + ')' : ''));
+      }
+      L.push('');
+    }
+    if (a.urgeDays || a.urgeActDays) {
+      L.push('ПОРЫВЫ (0–5, оценка силы желания):');
+      for (const u of Object.values(a.urges || {})) {
+        if (!u.days.length && !u.actDates.length) continue;
+        L.push('— ' + u.label + ': ' + u.days.length + ' ' + U.plural(u.days.length, 'день', 'дня', 'дней') +
+          (u.max != null ? ', максимум ' + u.max + '/5' : '') +
+          (u.actDates.length ? ', было действие в ' + u.actDates.length + ' ' +
+            U.plural(u.actDates.length, 'день', 'дня', 'дней') : ''));
+      }
+      L.push('');
+    }
+    if (a.emotions) {
+      const emoBits = [];
+      for (const d of (D.data.emotions || [])) {
+        const e2 = a.emotions[d.key];
+        if (e2 && e2.n) emoBits.push(d.label.toLowerCase() + ' ' + U.num(e2.avg) + '/5');
+      }
+      if (emoBits.length) {
+        L.push('ЭМОЦИИ В СРЕДНЕМ (0–5): ' + emoBits.join(', '));
+        L.push('');
+      }
+    }
+    if (a.skillsUsed && a.skillsUsed.length) {
+      L.push('НАВЫКИ, КОТОРЫЕ ПОМОГАЛИ:');
+      for (const sk of a.skillsUsed) {
+        L.push('— ' + sk.label + ' (' + sk.days + ' ' + U.plural(sk.days, 'день', 'дня', 'дней') + ')');
+      }
+      L.push('');
+    }
+    if (a.chains && a.chains.length) {
+      L.push('РАЗБОРЫ СИТУАЦИЙ:');
+      for (const c of a.chains) {
+        L.push('— ' + U.fmtDate(c.date));
+        for (const r of chainRows(c)) L.push('  ' + r.label + ': ' + r.val.replace(/\s+/g, ' '));
       }
       L.push('');
     }

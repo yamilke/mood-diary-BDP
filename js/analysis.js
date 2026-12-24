@@ -439,6 +439,10 @@
     if ((e.appetite || '').trim() || e.panic) return true;
     if ((e.panicNote || '').trim()) return true;
     if (e.psychotic || (e.psychoticNote || '').trim() || (e.psychoticDuration || '').trim() || e.psychoticNight) return true;
+    if (e.urges && Object.keys(e.urges).some(k => isNum(e.urges[k]))) return true;
+    if (e.emotions && Object.keys(e.emotions).some(k => isNum(e.emotions[k]))) return true;
+    if (e.urgeActs && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) return true;
+    if ((e.skillsUsed || []).some(x => String(x || '').trim())) return true;
     const sl = e.sleep || {};
     if (isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings)) return true;
     if ((sl.bed || '').trim() || (sl.wake || '').trim()) return true;
@@ -713,6 +717,64 @@
     const toDate = U.todayISO();
     const visits = (D.store.visits ? D.store.visits() : [])
       .filter(v => v.date >= fromDate && v.date <= toDate);
+    const chains = (D.store.chains ? D.store.chains() : [])
+      .filter(c => c.date >= fromDate && c.date <= toDate);
+
+    // эмоции и порывы 0–5: сводка по дням
+    const emotionsSummary = {};
+    (D.data.emotions || []).forEach(def => {
+      const vals = entries.map(e => e.emotions && e.emotions[def.key]).filter(isNum);
+      const days = [];
+      entries.forEach(e => {
+        const v = e.emotions && e.emotions[def.key];
+        if (isNum(v) && v > 0) days.push(e.date);
+      });
+      emotionsSummary[def.key] = {
+        key: def.key, label: def.label,
+        n: vals.length, avg: U.avg(vals), max: vals.length ? Math.max(...vals) : null,
+        days
+      };
+    });
+    const urgesSummary = {};
+    (D.data.urges || []).forEach(def => {
+      const vals = [];
+      const days = [];
+      const actDates = [];
+      entries.forEach(e => {
+        const v = e.urges && e.urges[def.key];
+        if (isNum(v)) {
+          vals.push(v);
+          if (v > 0) days.push(e.date);
+        }
+        if (e.urgeActs && e.urgeActs[def.key]) actDates.push(e.date);
+      });
+      urgesSummary[def.key] = {
+        key: def.key, label: def.label,
+        n: vals.length, avg: U.avg(vals), max: vals.length ? Math.max(...vals) : null,
+        days, actDates
+      };
+    });
+    const urgeDays = new Set();
+    const urgeActDays = new Set();
+    Object.values(urgesSummary).forEach(u => {
+      u.days.forEach(d => urgeDays.add(d));
+      u.actDates.forEach(d => urgeActDays.add(d));
+    });
+    const skillsMap = new Map();
+    for (const e of entries) {
+      for (const raw of e.skillsUsed || []) {
+        const label = String(raw || '').trim();
+        if (!label) continue;
+        const key = norm(label).trim();
+        let rec = skillsMap.get(key);
+        if (!rec) { rec = { label, dates: new Set() }; skillsMap.set(key, rec); }
+        rec.dates.add(e.date);
+      }
+    }
+    const skillsUsed = Array.from(skillsMap.values()).map(r => {
+      const dates = Array.from(r.dates).sort();
+      return { label: r.label, days: dates.length, dates };
+    }).sort((a, b) => b.days - a.days || a.label.localeCompare(b.label));
 
     const moodVals = entries.map(e => e.mood).filter(isNum);
     const anxVals = entries.map(e => e.anxiety).filter(isNum);
@@ -958,6 +1020,12 @@
       meds,
       sideEffects,
       visits,
+      chains,
+      emotions: emotionsSummary,
+      urges: urgesSummary,
+      urgeDays: urgeDays.size,
+      urgeActDays: urgeActDays.size,
+      skillsUsed,
       goodMoments,
       goodDays: goodDaysSet.size,
       helps,
@@ -1007,6 +1075,22 @@
     }
     if (has('суицидальные мысли') || has('самоповреждение')) {
       out.push('В записях есть мысли о смерти или самоповреждение. Если сейчас тяжело — не оставайся один: скажи близкому или врачу; при непосредственной опасности звони 112.');
+    }
+    // отдельные оценки порывов 0–5: сильные порывы или действие
+    const su = a.urges && a.urges.suicide;
+    const sh = a.urges && a.urges.selfharm;
+    const strongSu = !!su && (su.actDates.length > 0 || (su.max != null && su.max >= 4));
+    const strongSh = !!sh && (sh.actDates.length > 0 || (sh.max != null && sh.max >= 4));
+    if (strongSu || strongSh) {
+      const dates = new Set();
+      [su, sh].forEach(u => {
+        if (!u) return;
+        (u.actDates || []).forEach(d => dates.add(d));
+        (u.days || []).forEach(d => dates.add(d));
+      });
+      const list = Array.from(dates).sort().slice(0, 5).map(d => U.fmtDateShort(d)).join(', ');
+      out.push('Отмечались сильные порывы причинить себе вред' + (list ? ' (' + list + ')' : '') +
+        '. Если сейчас тяжело — не оставайся один(а): скажи близкому или врачу; при непосредственной опасности звони 112. Это не слабость, и с этим можно работать.');
     }
     if (has('сыпь')) {
       const lam = a.meds.find(m => /ламотриджин|ламиктал|ламотридж/i.test(m.name));
@@ -1220,6 +1304,25 @@
       }
     }
 
+    // порывы 0–5 из раздела «Состояние»
+    const urgeBits = [];
+    const urgeDates = [];
+    for (const u of Object.values(a.urges || {})) {
+      if (!u.days.length && !u.actDates.length) continue;
+      let bit = u.label.toLowerCase() + ': ' + u.days.length + ' ' +
+        U.plural(u.days.length, 'день', 'дня', 'дней');
+      if (u.max != null) bit += ', максимум ' + u.max + '/5';
+      if (u.actDates.length) bit += ', было действие в ' + u.actDates.length + ' ' +
+        U.plural(u.actDates.length, 'день', 'дня', 'дней');
+      urgeBits.push(bit);
+      u.days.forEach(d => urgeDates.push(d));
+      u.actDates.forEach(d => urgeDates.push(d));
+    }
+    if (urgeBits.length) {
+      add('Отмечались порывы: ' + urgeBits.join('; ') +
+        '. Это твои оценки, а не диагноз; если было действие или становится тяжелее — скажи врачу.', urgeDates);
+    }
+
     if (a.goodDays >= 1) {
       const goodDates = new Set(a.goodMoments.map(g => g.date));
       const withGoodRows = a.filled.filter(e => goodDates.has(e.date) && isNum(e.mood));
@@ -1326,6 +1429,32 @@
       push('Отмечались психотические симптомы: ' + a.psychoticDays + ' ' +
         U.plural(a.psychoticDays, 'день', 'дня', 'дней') + (dates ? ' (' + dates + ')' : '') +
         '. Нужно ли менять лечение и что делать, если это повторится?', true, true);
+    }
+
+    // порывы 0–5 из раздела «Состояние»
+    const su = a.urges && a.urges.suicide;
+    const sh = a.urges && a.urges.selfharm;
+    const sub = a.urges && a.urges.substances;
+    const strongUrge = (u) => !!u && (u.actDates.length > 0 || (u.max != null && u.max >= 4));
+    if (strongUrge(su) || strongUrge(sh)) {
+      const dates = new Set();
+      [su, sh].forEach(u => {
+        if (!u) return;
+        (u.actDates || []).forEach(d => dates.add(d));
+        (u.days || []).forEach(d => dates.add(d));
+      });
+      const list = Array.from(dates).sort().slice(0, 5).map(d => U.fmtDateShort(d)).join(', ');
+      push('Отмечались сильные порывы причинить себе вред' + (list ? ' (' + list + ')' : '') +
+        '. Как действовать в такие моменты, что помогает и как снизить риск?', true, true);
+    }
+    if (sub && (sub.days.length > 0 || sub.actDates.length > 0)) {
+      const subDates = Array.from(new Set([].concat(sub.days || [], sub.actDates || []))).sort();
+      push('Отмечалась тяга к алкоголю или веществам (' + sub.days.length + ' ' +
+        U.plural(sub.days.length, 'день', 'дня', 'дней') +
+        (sub.actDates.length ? ', было употребление в ' + sub.actDates.length + ' ' +
+          U.plural(sub.actDates.length, 'день', 'дня', 'дней') : '') +
+        (subDates.length ? '; ' + dayList(subDates, 4) : '') +
+        '). Как это связано с состоянием и лечением?', true, false, 'substances');
     }
 
     if (a.n < 3) {

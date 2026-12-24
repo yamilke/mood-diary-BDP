@@ -60,6 +60,37 @@
       '</div>';
   }
 
+  /** Оценки 0–5 кнопками: эмоции, порывы. */
+  function score05Html(group, defs, values) {
+    const vals = values && typeof values === 'object' ? values : {};
+    const rows = (defs || []).map(d => {
+      const v = isNum(vals[d.key]) ? vals[d.key] : null;
+      const buttons = [];
+      for (let n = 0; n <= 5; n++) {
+        const on = v === n;
+        buttons.push('<button type="button" class="score05-btn' + (on ? ' is-on' : '') +
+          '" data-score-path="' + group + '.' + d.key + '" data-score-val="' + n +
+          '" aria-label="' + U.esc(d.label) + ': ' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + n + '</button>');
+      }
+      return '<div class="score05-row" data-score-row data-score-path="' + group + '.' + d.key + '">' +
+        '<span class="score05-label">' + U.esc(d.label) + '</span>' +
+        '<div class="score05-btns">' + buttons.join('') + '</div></div>';
+    }).join('');
+    return '<div class="score05-list" data-score-group="' + group + '">' + rows + '</div>';
+  }
+
+  /** «Было ли действие» — отдельно от порыва. */
+  function urgeActsHtml(acts) {
+    const a = acts && typeof acts === 'object' ? acts : {};
+    const rows = (D.data.urges || []).map(u =>
+      '<label class="checkline"><input type="checkbox" data-field="urgeActs.' + u.key + '"' + (a[u.key] ? ' checked' : '') + '>' +
+      '<span>' + U.esc(u.act) + '</span></label>').join('');
+    return '<div class="urge-acts">' +
+      '<div class="q">Было ли действие?</div>' +
+      '<p class="hint">Порыв — это желание. Отметь, если оно перешло в действие: так честнее и полезнее для врача. Это не оценка тебя.</p>' +
+      rows + '</div>';
+  }
+
   function chipGroup(group, options, selected, opts) {
     opts = opts || {};
     const sel = new Set(selected || []);
@@ -99,6 +130,7 @@
     { id: 'complaints', label: 'Жалобы' },
     { id: 'good', label: 'Хорошие моменты' },
     { id: 'questions', label: 'Вопросы врачу' },
+    { id: 'state', label: 'Состояние' },
     { id: 'extra', label: 'Дополнительно' }
   ];
 
@@ -106,7 +138,7 @@
     return '<div class="section-nav" data-section-nav>' +
       '<div class="section-nav-head">' +
       '<span class="section-nav-title">Дополнить день</span>' +
-      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>9</span></span>' +
+      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>10</span></span>' +
       '</div>' +
       '<div class="section-tiles">' +
       SECTION_TILES.map(t =>
@@ -377,6 +409,15 @@
     return srcDate === U.addDays(date, -1) ? 'Как вчера' : 'Повторить за ' + U.fmtDateShort(srcDate);
   }
 
+  /** Есть ли в записи что-то из блока «Состояние». */
+  function hasStateInfo(e) {
+    const anyScore = o => !!o && typeof o === 'object' &&
+      Object.keys(o).some(k => isNum(o[k]));
+    return anyScore(e.emotions) || anyScore(e.urges) ||
+      (e.urgeActs && typeof e.urgeActs === 'object' && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) ||
+      (e.skillsUsed || []).some(x => String(x || '').trim());
+  }
+
   /** Сколько разделов дня заполнено (для счётчика на «Сегодня»). */
   function dayProgress(e) {
     const sl = e.sleep || {};
@@ -394,6 +435,7 @@
         Object.keys(details).some(k => String(details[k] || '').trim()),
       (e.good || []).some(x => String(typeof x === 'string' ? x : (x && x.text) || '').trim()),
       (e.questions || []).some(x => String(x || '').trim()),
+      hasStateInfo(e),
       String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
         !!e.psychotic || String(e.psychoticNote || '').trim() !== '' ||
         String(e.psychoticDuration || '').trim() !== '' || !!e.psychoticNight
@@ -443,6 +485,10 @@
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
     const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : '',
       e.psychotic ? 'психотические симптомы' : ''].filter(Boolean).join(' · ');
+    const statePreview = [
+      (e.skillsUsed || []).length ? 'навыки: ' + e.skillsUsed.length : '',
+      hasStateInfo(e) ? 'эмоции и порывы' : ''
+    ].filter(Boolean).join(' · ');
     const sleepPreview = e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' : '';
     const medPreview = e.meds.length ? e.meds.map(m => m.name).filter(Boolean).join(', ') : '';
     const goodPreview = e.good.filter(Boolean).length
@@ -488,6 +534,7 @@
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
+      '<button type="button" class="quick-link" data-goto="#/chains">Разбор ситуации</button>' +
       '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>' +
 
@@ -560,6 +607,20 @@
         '<p class="hint">Что спросить на приёме. Автоматические вопросы появятся во вкладке «Анализ».</p>' +
         '<div data-list="questions">' + (e.questions.length ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
         '<button type="button" class="add-btn" data-add="questions">+ Добавить вопрос</button>',
+        false) +
+
+      section('state', 'Состояние и навыки', statePreview,
+        '<div class="q">Эмоции сегодня</div>' +
+        '<p class="hint">0 — нет, 5 — очень сильно. Это не оценка тебя, а наблюдение, чтобы видеть картину целиком.</p>' +
+        score05Html('emotions', D.data.emotions, e.emotions) +
+        '<div class="q">Порывы</div>' +
+        '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный. Если было действие — отметь это ниже.</p>' +
+        score05Html('urges', D.data.urges, e.urges) +
+        urgeActsHtml(e.urgeActs) +
+        '<div class="q">Что помогло сегодня</div>' +
+        '<p class="hint">Отметь навыки, которые использовал(а), даже если помогло немного. Так будет видно, что подходит именно тебе.</p>' +
+        chipGroup('skillsUsed', D.data.dbtSkills, e.skillsUsed, { small: true }) +
+        '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
         false) +
 
       section('extra', 'Дополнительно', extraPreview,
@@ -647,6 +708,14 @@
       else setPath(e, group, vals);
     });
 
+    // эмоции и порывы 0–5: выбранная кнопка в каждой строке
+    container.querySelectorAll('[data-score-row]').forEach(row => {
+      const path = row.getAttribute('data-score-path');
+      if (!path) return;
+      const on = row.querySelector('[data-score-val].is-on');
+      setPath(e, path, on ? Number(on.getAttribute('data-score-val')) : null);
+    });
+
     // настроение: как повлияла каждая выбранная тема (v25)
     const selectedMood = e.moodTags || [];
     const moodEffects = {};
@@ -726,6 +795,7 @@
       (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
     set('good', cnt((e.good || []).filter(Boolean).length));
     set('questions', cnt((e.questions || []).filter(Boolean).length));
+    set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length : (hasStateInfo(e) ? 'есть' : ''));
     const extra = isNum(e.energy) || isNum(e.irritability) || hasText(e.appetite) || e.panic || e.psychotic ||
       hasText(e.panicNote) || hasText(e.psychoticNote);
     set('extra', extra ? 'есть' : '');
@@ -752,6 +822,11 @@
       e.panic ? 'паника' : '',
       e.psychotic ? 'психотические симптомы' : ''
     ].filter(Boolean).join(' · '));
+    const stateBits = [];
+    if ((e.skillsUsed || []).length) stateBits.push('навыки: ' + e.skillsUsed.length);
+    const urgeMax = Object.values(e.urges || {}).filter(isNum).reduce((m, v) => Math.max(m, v), -1);
+    if (urgeMax >= 0) stateBits.push('порывы до ' + urgeMax + '/5');
+    set('state', stateBits.join(' · '));
     updateProgress(container, e);
     updateTileMeta(container, e);
   }
@@ -994,6 +1069,25 @@
         if (!input) return;
         input.value = qscore.getAttribute('data-quick-val');
         markRange(input);
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      // оценки 0–5: эмоции и порывы. Повторное нажатие снимает оценку.
+      const scoreBtn = ev.target.closest('[data-score-val]');
+      if (scoreBtn) {
+        const row = scoreBtn.closest('[data-score-row]');
+        if (!row) return;
+        const wasOn = scoreBtn.classList.contains('is-on');
+        row.querySelectorAll('[data-score-val]').forEach(b => {
+          b.classList.remove('is-on');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        if (!wasOn) {
+          scoreBtn.classList.add('is-on');
+          scoreBtn.setAttribute('aria-pressed', 'true');
+        }
         updatePreviews(container, date);
         save(container, date);
         return;

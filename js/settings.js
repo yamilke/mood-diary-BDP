@@ -110,10 +110,15 @@
       '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
       '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
 
+    html += '<div class="card"><div class="card-head"><span class="card-title">Разбор ситуации</span>' +
+      '<span class="card-preview">' + D.store.chains().length + '</span></div><div class="card-body">' +
+      '<p class="hint">Пошаговый разбор: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия → навык. Без самокритики — ищем, на что можно повлиять.</p>' +
+      '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div></div>';
+
     html += '<div class="card"><div class="card-head"><span class="card-title">План на трудный момент</span>' +
       '<span class="card-preview">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'заполнен' : 'пока пусто') +
       '</span></div><div class="card-body">' +
-      '<p class="hint">Ранние признаки, что помогает, что убрать подальше и кому позвонить. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
+      '<p class="hint">План безопасности: признаки кризиса, шаги, люди и места, ограничение доступа к средствам, ради чего остаться, контакты. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
       '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div></div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +

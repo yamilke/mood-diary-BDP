@@ -819,6 +819,68 @@ html.big-font body { zoom: 1.13; }
 /* ===== Печать / PDF ===== */
 @page { size: A4; margin: 14mm 12mm; }
 
+/* ===== Состояние: эмоции, порывы, навыки (v28) ===== */
+.score05-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; }
+.score05-row { display: flex; align-items: center; gap: 10px; }
+.score05-label { flex: 0 0 34%; font-size: 14px; color: var(--text); }
+.score05-btns { display: flex; flex: 1; gap: 4px; }
+.score05-btn {
+  flex: 1; min-width: 0; height: 34px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.score05-btn:active { transform: scale(.96); }
+.score05-btn.is-on { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.urge-acts { margin-top: 10px; }
+.urge-acts .checkline { margin: 8px 0; }
+.urge-acts .checkline span { font-size: 14px; }
+
+/* ===== Разбор ситуации (v28) ===== */
+.chain-intro .card-body { display: flex; flex-direction: column; gap: 10px; }
+.chain-card { margin-bottom: 10px; }
+.chain-card > summary { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px; cursor: pointer; }
+.chain-card .card-preview { margin-left: auto; color: var(--muted); font-size: 13px; }
+.chain-head { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 6px; }
+.chain-date { flex: 1; margin: 0; }
+.chain-field { margin: 10px 0; }
+.chain-hint { margin-bottom: 12px; }
+.chain-note { margin-top: 12px; }
+.chain-empty { padding: 22px 16px; }
+
+/* ===== Навыки ДБТ (v28) ===== */
+.skill-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.skill-item { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.skill-item > summary {
+  display: flex; align-items: baseline; gap: 8px; padding: 11px 12px; cursor: pointer;
+  list-style: none;
+}
+.skill-item > summary::-webkit-details-marker { display: none; }
+.skill-title { font-size: 14px; font-weight: 600; }
+.skill-tag { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
+.skill-body { padding: 0 14px 12px; }
+.skill-steps { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.skill-steps li { margin: 4px 0; }
+
+/* ===== Отчёт: эмоции, порывы, навыки, разборы (v28) ===== */
+.emo-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.emo-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.emo-label { flex: 0 0 30%; color: var(--text); }
+.emo-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.emo-bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.emo-val { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.urge-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.urge-row { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.urge-label { font-weight: 600; }
+.urge-days { color: var(--muted); }
+.urge-act { color: var(--bad); }
+.skill-used-list { margin: 6px 0 12px; padding-left: 18px; font-size: 14px; }
+.skill-used-list li { margin: 3px 0; }
+.chain-rep-list, .chain-rep { font-size: 14px; }
+.chain-rep { margin-bottom: 10px; }
+.plan-top { margin-bottom: 12px; }
+
 @media print {
   :root, :root[data-theme="dark"] {
     --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --text: #111; --muted: #444;
@@ -1141,6 +1203,25 @@ html.big-font body { zoom: 1.13; }
   const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
   const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
   const choiceHooks = ['Прошлое', 'Будущее', 'История о себе', 'Причины', 'Правила', 'Суждения'];
+
+  // Порывы и эмоции из дневника ДБТ: оценка 0–5, а не диагноз.
+  const urges = [
+    { key: 'suicide', label: 'Мысли о смерти или причинении вреда себе', act: 'Было действие: попытка или подготовка' },
+    { key: 'selfharm', label: 'Порыв навредить себе', act: 'Было действие: нанёс(ла) себе вред' },
+    { key: 'substances', label: 'Тяга к алкоголю или веществам', act: 'Употреблял(а) алкоголь или вещества' }
+  ];
+  const emotions = [
+    { key: 'shame', label: 'Стыд' },
+    { key: 'anger', label: 'Гнев' },
+    { key: 'fear', label: 'Страх' },
+    { key: 'sadness', label: 'Грусть' },
+    { key: 'emptiness', label: 'Пустота' },
+    { key: 'joy', label: 'Радость' }
+  ];
+  // Навыки ДБТ и простые техники из «Стало тяжело». Короткие названия для чипов.
+  const dbtSkills = ['TIPP', 'ACCEPTS', 'самоуспокоение 5 чувств', 'противоположное действие',
+    'проверка фактов', 'радикальное принятие', 'DEAR MAN', 'GIVE', 'FAST', 'PLEASE', 'валидация',
+    'дыхание 4–4–4–4', 'заземление 5–4–3–2–1'];
 
   // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
   const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
@@ -1480,7 +1561,8 @@ html.big-font body { zoom: 1.13; }
       },
       entries: {}, // { 'YYYY-MM-DD': entry }
       visits: [],  // [{ id, date, doctor, changes, said, next }]
-      plan: defaultPlan(), // план на трудный момент
+      chains: [],  // разборы ситуаций (анализ поведенческой цепочки)
+      plan: defaultPlan(), // план на трудный момент и безопасности
       learning: defaultLearning()
     };
   }
@@ -1489,16 +1571,20 @@ html.big-font body { zoom: 1.13; }
 
   function defaultPlan() {
     return {
-      signs: '',      // ранние признаки, что становится тяжелее
+      signs: '',      // признаки кризиса
+      steps: '',      // шаги, что делать по порядку
       helps: '',      // что помогает
       notHelps: '',   // что не помогает / делает хуже
-      remove: '',     // что убрать подальше на это время
+      people: '',     // люди и места, где спокойнее
+      pros: '',       // профессионалы и службы помощи
+      remove: '',     // ограничить доступ к средствам
+      reasons: '',    // ради чего остаться / ценности
       phrases: [],    // свои фразы, которые помогают
       contacts: []    // [{ name, phone }]
     };
   }
 
-  const PLAN_TEXT_KEYS = ['signs', 'helps', 'notHelps', 'remove'];
+  const PLAN_TEXT_KEYS = ['signs', 'steps', 'helps', 'notHelps', 'people', 'pros', 'remove', 'reasons'];
 
   function normalizePlan(raw) {
     const out = defaultPlan();
@@ -1697,6 +1783,77 @@ html.big-font body { zoom: 1.13; }
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
 
+  /* ---------- разбор ситуации (анализ поведенческой цепочки) ---------- */
+
+  const CHAIN_TEXT_KEYS = ['vulnerability', 'event', 'thoughts', 'emotions', 'body',
+    'urge', 'action', 'consequences', 'skill', 'next'];
+
+  function blankChain(date) {
+    const out = { id: '', date: date || U.todayISO(), createdAt: null };
+    for (const k of CHAIN_TEXT_KEYS) out[k] = '';
+    return out;
+  }
+
+  function chainHasContent(c) {
+    return !!c && CHAIN_TEXT_KEYS.some(k => String(c[k] || '').trim());
+  }
+
+  function normalizeChain(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const date = typeof raw.date === 'string' && U.isISODate(raw.date) ? raw.date : '';
+    if (!date) return null;
+    const out = {
+      id: raw.id != null && String(raw.id).trim() ? String(raw.id) : U.uid(),
+      date,
+      createdAt: raw.createdAt != null && isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : null
+    };
+    for (const k of CHAIN_TEXT_KEYS) out[k] = raw[k] == null ? '' : String(raw[k]);
+    return chainHasContent(out) ? out : null;
+  }
+
+  function normalizeChains(raw) {
+    if (!Array.isArray(raw)) return [];
+    const ids = new Set();
+    const out = [];
+    for (const item of raw) {
+      const c = normalizeChain(item);
+      if (!c) continue;
+      if (ids.has(c.id)) c.id = U.uid();
+      ids.add(c.id);
+      out.push(c);
+    }
+    return out.sort((a, b) =>
+      (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) ||
+      (Number(b.createdAt || 0) - Number(a.createdAt || 0)));
+  }
+
+  /** Оценка 0–5 целым числом; пусто/мусор → null. */
+  function score05(v) {
+    const n = typeof v === 'number' ? v : parseFloat(v);
+    if (!isFinite(n)) return null;
+    return U.clamp(Math.round(n), 0, 5);
+  }
+
+  function blankScores(defs) {
+    const out = {};
+    defs.forEach(d => { out[d.key] = null; });
+    return out;
+  }
+
+  function normalizeScores(raw, defs) {
+    const out = {};
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    defs.forEach(d => { out[d.key] = score05(src[d.key]); });
+    return out;
+  }
+
+  function normalizeActs(raw) {
+    const out = {};
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    urges.forEach(d => { out[d.key] = !!src[d.key]; });
+    return out;
+  }
+
   function blankEntry(date) {
     return {
       date: date,
@@ -1716,6 +1873,10 @@ html.big-font body { zoom: 1.13; }
       symptomDetails: {},  // устаревшее поле (мигрирует в complaintDetails)
       energy: null,
       irritability: null,
+      emotions: blankScores(emotions), // 0–5: стыд, гнев, страх, грусть, пустота, радость
+      urges: blankScores(urges),       // 0–5: суицид, самоповреждение, вещества
+      urgeActs: normalizeActs({}),     // было ли действие по каждому порыву
+      skillsUsed: [],                  // навыки, которые помогли сегодня
       appetite: '',
       panic: false,
       panicNote: '',
@@ -1839,6 +2000,11 @@ html.big-font body { zoom: 1.13; }
     out.psychoticNote = typeof e.psychoticNote === 'string' ? e.psychoticNote : (e.psychoticNote == null ? '' : String(e.psychoticNote));
     out.psychoticDuration = typeof e.psychoticDuration === 'string' ? e.psychoticDuration.trim() : '';
     out.psychoticNight = !!e.psychoticNight;
+    // состояние: эмоции и порывы 0–5, действия и использованные навыки
+    out.emotions = normalizeScores(e.emotions, emotions);
+    out.urges = normalizeScores(e.urges, urges);
+    out.urgeActs = normalizeActs(e.urgeActs);
+    out.skillsUsed = cleanTags(e.skillsUsed);
     return out;
   }
 
@@ -1902,6 +2068,7 @@ html.big-font body { zoom: 1.13; }
         s.entries[date] = out;
       }
       s.visits = normalizeVisits(parsed.visits);
+      s.chains = normalizeChains(parsed.chains);
       s.plan = normalizePlan(parsed.plan);
       return s;
     },
@@ -1972,6 +2139,46 @@ html.big-font body { zoom: 1.13; }
       this.save();
     },
 
+    /* ---------- разбор ситуации ---------- */
+
+    /** Все разборы, новые сначала. */
+    chains() {
+      return normalizeChains(this.state.chains);
+    },
+
+    /** Сохранить разбор; пустой (без текста) — удалить, если он уже был. */
+    saveChain(chain) {
+      if (!chain || typeof chain !== 'object') return false;
+      const list = Array.isArray(this.state.chains) ? this.state.chains.slice() : [];
+      const idx = list.findIndex(c => c && c.id === chain.id);
+      const nc = normalizeChain(chain);
+      if (!nc) {
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          this.state.chains = list;
+          this.save();
+        }
+        return false;
+      }
+      if (idx >= 0) list[idx] = nc;
+      else list.push(nc);
+      this.state.chains = list;
+      this.save();
+      return true;
+    },
+
+    /** Заменить список разборов целиком (удобно для автосохранения формы). */
+    setChains(list) {
+      this.state.chains = normalizeChains(list);
+      this.save();
+      return this.state.chains;
+    },
+
+    deleteChain(id) {
+      this.state.chains = (this.state.chains || []).filter(c => c && c.id !== id);
+      this.save();
+    },
+
     /* ---------- план на трудный момент ---------- */
 
     plan() {
@@ -2020,7 +2227,9 @@ html.big-font body { zoom: 1.13; }
     exportCSV() {
       const header = ['Дата', 'Настроение', 'Тревога', 'Энергия', 'Раздражительность',
         'Сон (ч)', 'Качество сна', 'Пробуждения', 'Лёг', 'Встал', 'Аппетит', 'Паника',
-        'Лекарства', 'Жалобы', 'Темы настроения', 'Хорошие моменты', 'Дневник', 'Вопросы врачу'];
+        'Лекарства', 'Жалобы', 'Темы настроения', 'Хорошие моменты', 'Дневник', 'Вопросы врачу',
+        'Порыв: мысли о смерти', 'Порыв: навредить себе', 'Порыв: вещества', 'Было действие',
+        'Стыд', 'Гнев', 'Страх', 'Грусть', 'Пустота', 'Радость', 'Навыки'];
       const clean = v => String(v == null ? '' : v).replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
       const cell = v => {
         const s = clean(v);
@@ -2063,7 +2272,18 @@ html.big-font body { zoom: 1.13; }
           moodTagsCell,
           (e.good || []).join('; '),
           e.diary,
-          (e.questions || []).join('; ')
+          (e.questions || []).join('; '),
+          numCell(e.urges && e.urges.suicide),
+          numCell(e.urges && e.urges.selfharm),
+          numCell(e.urges && e.urges.substances),
+          urges.filter(u => e.urgeActs && e.urgeActs[u.key]).map(u => u.act).join('; '),
+          numCell(e.emotions && e.emotions.shame),
+          numCell(e.emotions && e.emotions.anger),
+          numCell(e.emotions && e.emotions.fear),
+          numCell(e.emotions && e.emotions.sadness),
+          numCell(e.emotions && e.emotions.emptiness),
+          numCell(e.emotions && e.emotions.joy),
+          (e.skillsUsed || []).join('; ')
         ]);
       }
       return '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n') + '\r\n';
@@ -2098,9 +2318,11 @@ html.big-font body { zoom: 1.13; }
   D.store = store;
   D.data = {
     moodTags, complaintTags, appetites, dreamMemory, psychoticDurations, choiceHooks,
+    urges, emotions, dbtSkills,
     sideEffectTerms, sideEffectAliases,
     blankEntry, normalizeEntry,
     blankVisit, normalizeVisit,
+    blankChain, normalizeChain, chainHasContent,
     blankPlan: defaultPlan, normalizePlan, planHasContent
   };
 })();
@@ -2548,6 +2770,10 @@ html.big-font body { zoom: 1.13; }
     if ((e.appetite || '').trim() || e.panic) return true;
     if ((e.panicNote || '').trim()) return true;
     if (e.psychotic || (e.psychoticNote || '').trim() || (e.psychoticDuration || '').trim() || e.psychoticNight) return true;
+    if (e.urges && Object.keys(e.urges).some(k => isNum(e.urges[k]))) return true;
+    if (e.emotions && Object.keys(e.emotions).some(k => isNum(e.emotions[k]))) return true;
+    if (e.urgeActs && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) return true;
+    if ((e.skillsUsed || []).some(x => String(x || '').trim())) return true;
     const sl = e.sleep || {};
     if (isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings)) return true;
     if ((sl.bed || '').trim() || (sl.wake || '').trim()) return true;
@@ -2822,6 +3048,64 @@ html.big-font body { zoom: 1.13; }
     const toDate = U.todayISO();
     const visits = (D.store.visits ? D.store.visits() : [])
       .filter(v => v.date >= fromDate && v.date <= toDate);
+    const chains = (D.store.chains ? D.store.chains() : [])
+      .filter(c => c.date >= fromDate && c.date <= toDate);
+
+    // эмоции и порывы 0–5: сводка по дням
+    const emotionsSummary = {};
+    (D.data.emotions || []).forEach(def => {
+      const vals = entries.map(e => e.emotions && e.emotions[def.key]).filter(isNum);
+      const days = [];
+      entries.forEach(e => {
+        const v = e.emotions && e.emotions[def.key];
+        if (isNum(v) && v > 0) days.push(e.date);
+      });
+      emotionsSummary[def.key] = {
+        key: def.key, label: def.label,
+        n: vals.length, avg: U.avg(vals), max: vals.length ? Math.max(...vals) : null,
+        days
+      };
+    });
+    const urgesSummary = {};
+    (D.data.urges || []).forEach(def => {
+      const vals = [];
+      const days = [];
+      const actDates = [];
+      entries.forEach(e => {
+        const v = e.urges && e.urges[def.key];
+        if (isNum(v)) {
+          vals.push(v);
+          if (v > 0) days.push(e.date);
+        }
+        if (e.urgeActs && e.urgeActs[def.key]) actDates.push(e.date);
+      });
+      urgesSummary[def.key] = {
+        key: def.key, label: def.label,
+        n: vals.length, avg: U.avg(vals), max: vals.length ? Math.max(...vals) : null,
+        days, actDates
+      };
+    });
+    const urgeDays = new Set();
+    const urgeActDays = new Set();
+    Object.values(urgesSummary).forEach(u => {
+      u.days.forEach(d => urgeDays.add(d));
+      u.actDates.forEach(d => urgeActDays.add(d));
+    });
+    const skillsMap = new Map();
+    for (const e of entries) {
+      for (const raw of e.skillsUsed || []) {
+        const label = String(raw || '').trim();
+        if (!label) continue;
+        const key = norm(label).trim();
+        let rec = skillsMap.get(key);
+        if (!rec) { rec = { label, dates: new Set() }; skillsMap.set(key, rec); }
+        rec.dates.add(e.date);
+      }
+    }
+    const skillsUsed = Array.from(skillsMap.values()).map(r => {
+      const dates = Array.from(r.dates).sort();
+      return { label: r.label, days: dates.length, dates };
+    }).sort((a, b) => b.days - a.days || a.label.localeCompare(b.label));
 
     const moodVals = entries.map(e => e.mood).filter(isNum);
     const anxVals = entries.map(e => e.anxiety).filter(isNum);
@@ -3067,6 +3351,12 @@ html.big-font body { zoom: 1.13; }
       meds,
       sideEffects,
       visits,
+      chains,
+      emotions: emotionsSummary,
+      urges: urgesSummary,
+      urgeDays: urgeDays.size,
+      urgeActDays: urgeActDays.size,
+      skillsUsed,
       goodMoments,
       goodDays: goodDaysSet.size,
       helps,
@@ -3116,6 +3406,22 @@ html.big-font body { zoom: 1.13; }
     }
     if (has('суицидальные мысли') || has('самоповреждение')) {
       out.push('В записях есть мысли о смерти или самоповреждение. Если сейчас тяжело — не оставайся один: скажи близкому или врачу; при непосредственной опасности звони 112.');
+    }
+    // отдельные оценки порывов 0–5: сильные порывы или действие
+    const su = a.urges && a.urges.suicide;
+    const sh = a.urges && a.urges.selfharm;
+    const strongSu = !!su && (su.actDates.length > 0 || (su.max != null && su.max >= 4));
+    const strongSh = !!sh && (sh.actDates.length > 0 || (sh.max != null && sh.max >= 4));
+    if (strongSu || strongSh) {
+      const dates = new Set();
+      [su, sh].forEach(u => {
+        if (!u) return;
+        (u.actDates || []).forEach(d => dates.add(d));
+        (u.days || []).forEach(d => dates.add(d));
+      });
+      const list = Array.from(dates).sort().slice(0, 5).map(d => U.fmtDateShort(d)).join(', ');
+      out.push('Отмечались сильные порывы причинить себе вред' + (list ? ' (' + list + ')' : '') +
+        '. Если сейчас тяжело — не оставайся один(а): скажи близкому или врачу; при непосредственной опасности звони 112. Это не слабость, и с этим можно работать.');
     }
     if (has('сыпь')) {
       const lam = a.meds.find(m => /ламотриджин|ламиктал|ламотридж/i.test(m.name));
@@ -3329,6 +3635,25 @@ html.big-font body { zoom: 1.13; }
       }
     }
 
+    // порывы 0–5 из раздела «Состояние»
+    const urgeBits = [];
+    const urgeDates = [];
+    for (const u of Object.values(a.urges || {})) {
+      if (!u.days.length && !u.actDates.length) continue;
+      let bit = u.label.toLowerCase() + ': ' + u.days.length + ' ' +
+        U.plural(u.days.length, 'день', 'дня', 'дней');
+      if (u.max != null) bit += ', максимум ' + u.max + '/5';
+      if (u.actDates.length) bit += ', было действие в ' + u.actDates.length + ' ' +
+        U.plural(u.actDates.length, 'день', 'дня', 'дней');
+      urgeBits.push(bit);
+      u.days.forEach(d => urgeDates.push(d));
+      u.actDates.forEach(d => urgeDates.push(d));
+    }
+    if (urgeBits.length) {
+      add('Отмечались порывы: ' + urgeBits.join('; ') +
+        '. Это твои оценки, а не диагноз; если было действие или становится тяжелее — скажи врачу.', urgeDates);
+    }
+
     if (a.goodDays >= 1) {
       const goodDates = new Set(a.goodMoments.map(g => g.date));
       const withGoodRows = a.filled.filter(e => goodDates.has(e.date) && isNum(e.mood));
@@ -3435,6 +3760,32 @@ html.big-font body { zoom: 1.13; }
       push('Отмечались психотические симптомы: ' + a.psychoticDays + ' ' +
         U.plural(a.psychoticDays, 'день', 'дня', 'дней') + (dates ? ' (' + dates + ')' : '') +
         '. Нужно ли менять лечение и что делать, если это повторится?', true, true);
+    }
+
+    // порывы 0–5 из раздела «Состояние»
+    const su = a.urges && a.urges.suicide;
+    const sh = a.urges && a.urges.selfharm;
+    const sub = a.urges && a.urges.substances;
+    const strongUrge = (u) => !!u && (u.actDates.length > 0 || (u.max != null && u.max >= 4));
+    if (strongUrge(su) || strongUrge(sh)) {
+      const dates = new Set();
+      [su, sh].forEach(u => {
+        if (!u) return;
+        (u.actDates || []).forEach(d => dates.add(d));
+        (u.days || []).forEach(d => dates.add(d));
+      });
+      const list = Array.from(dates).sort().slice(0, 5).map(d => U.fmtDateShort(d)).join(', ');
+      push('Отмечались сильные порывы причинить себе вред' + (list ? ' (' + list + ')' : '') +
+        '. Как действовать в такие моменты, что помогает и как снизить риск?', true, true);
+    }
+    if (sub && (sub.days.length > 0 || sub.actDates.length > 0)) {
+      const subDates = Array.from(new Set([].concat(sub.days || [], sub.actDates || []))).sort();
+      push('Отмечалась тяга к алкоголю или веществам (' + sub.days.length + ' ' +
+        U.plural(sub.days.length, 'день', 'дня', 'дней') +
+        (sub.actDates.length ? ', было употребление в ' + sub.actDates.length + ' ' +
+          U.plural(sub.actDates.length, 'день', 'дня', 'дней') : '') +
+        (subDates.length ? '; ' + dayList(subDates, 4) : '') +
+        '). Как это связано с состоянием и лечением?', true, false, 'substances');
     }
 
     if (a.n < 3) {
@@ -3661,6 +4012,37 @@ html.big-font body { zoom: 1.13; }
       '</div>';
   }
 
+  /** Оценки 0–5 кнопками: эмоции, порывы. */
+  function score05Html(group, defs, values) {
+    const vals = values && typeof values === 'object' ? values : {};
+    const rows = (defs || []).map(d => {
+      const v = isNum(vals[d.key]) ? vals[d.key] : null;
+      const buttons = [];
+      for (let n = 0; n <= 5; n++) {
+        const on = v === n;
+        buttons.push('<button type="button" class="score05-btn' + (on ? ' is-on' : '') +
+          '" data-score-path="' + group + '.' + d.key + '" data-score-val="' + n +
+          '" aria-label="' + U.esc(d.label) + ': ' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + n + '</button>');
+      }
+      return '<div class="score05-row" data-score-row data-score-path="' + group + '.' + d.key + '">' +
+        '<span class="score05-label">' + U.esc(d.label) + '</span>' +
+        '<div class="score05-btns">' + buttons.join('') + '</div></div>';
+    }).join('');
+    return '<div class="score05-list" data-score-group="' + group + '">' + rows + '</div>';
+  }
+
+  /** «Было ли действие» — отдельно от порыва. */
+  function urgeActsHtml(acts) {
+    const a = acts && typeof acts === 'object' ? acts : {};
+    const rows = (D.data.urges || []).map(u =>
+      '<label class="checkline"><input type="checkbox" data-field="urgeActs.' + u.key + '"' + (a[u.key] ? ' checked' : '') + '>' +
+      '<span>' + U.esc(u.act) + '</span></label>').join('');
+    return '<div class="urge-acts">' +
+      '<div class="q">Было ли действие?</div>' +
+      '<p class="hint">Порыв — это желание. Отметь, если оно перешло в действие: так честнее и полезнее для врача. Это не оценка тебя.</p>' +
+      rows + '</div>';
+  }
+
   function chipGroup(group, options, selected, opts) {
     opts = opts || {};
     const sel = new Set(selected || []);
@@ -3700,6 +4082,7 @@ html.big-font body { zoom: 1.13; }
     { id: 'complaints', label: 'Жалобы' },
     { id: 'good', label: 'Хорошие моменты' },
     { id: 'questions', label: 'Вопросы врачу' },
+    { id: 'state', label: 'Состояние' },
     { id: 'extra', label: 'Дополнительно' }
   ];
 
@@ -3707,7 +4090,7 @@ html.big-font body { zoom: 1.13; }
     return '<div class="section-nav" data-section-nav>' +
       '<div class="section-nav-head">' +
       '<span class="section-nav-title">Дополнить день</span>' +
-      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>9</span></span>' +
+      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>10</span></span>' +
       '</div>' +
       '<div class="section-tiles">' +
       SECTION_TILES.map(t =>
@@ -3978,6 +4361,15 @@ html.big-font body { zoom: 1.13; }
     return srcDate === U.addDays(date, -1) ? 'Как вчера' : 'Повторить за ' + U.fmtDateShort(srcDate);
   }
 
+  /** Есть ли в записи что-то из блока «Состояние». */
+  function hasStateInfo(e) {
+    const anyScore = o => !!o && typeof o === 'object' &&
+      Object.keys(o).some(k => isNum(o[k]));
+    return anyScore(e.emotions) || anyScore(e.urges) ||
+      (e.urgeActs && typeof e.urgeActs === 'object' && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) ||
+      (e.skillsUsed || []).some(x => String(x || '').trim());
+  }
+
   /** Сколько разделов дня заполнено (для счётчика на «Сегодня»). */
   function dayProgress(e) {
     const sl = e.sleep || {};
@@ -3995,6 +4387,7 @@ html.big-font body { zoom: 1.13; }
         Object.keys(details).some(k => String(details[k] || '').trim()),
       (e.good || []).some(x => String(typeof x === 'string' ? x : (x && x.text) || '').trim()),
       (e.questions || []).some(x => String(x || '').trim()),
+      hasStateInfo(e),
       String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
         !!e.psychotic || String(e.psychoticNote || '').trim() !== '' ||
         String(e.psychoticDuration || '').trim() !== '' || !!e.psychoticNight
@@ -4044,6 +4437,10 @@ html.big-font body { zoom: 1.13; }
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
     const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : '',
       e.psychotic ? 'психотические симптомы' : ''].filter(Boolean).join(' · ');
+    const statePreview = [
+      (e.skillsUsed || []).length ? 'навыки: ' + e.skillsUsed.length : '',
+      hasStateInfo(e) ? 'эмоции и порывы' : ''
+    ].filter(Boolean).join(' · ');
     const sleepPreview = e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' : '';
     const medPreview = e.meds.length ? e.meds.map(m => m.name).filter(Boolean).join(', ') : '';
     const goodPreview = e.good.filter(Boolean).length
@@ -4089,6 +4486,7 @@ html.big-font body { zoom: 1.13; }
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
+      '<button type="button" class="quick-link" data-goto="#/chains">Разбор ситуации</button>' +
       '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>' +
 
@@ -4161,6 +4559,20 @@ html.big-font body { zoom: 1.13; }
         '<p class="hint">Что спросить на приёме. Автоматические вопросы появятся во вкладке «Анализ».</p>' +
         '<div data-list="questions">' + (e.questions.length ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
         '<button type="button" class="add-btn" data-add="questions">+ Добавить вопрос</button>',
+        false) +
+
+      section('state', 'Состояние и навыки', statePreview,
+        '<div class="q">Эмоции сегодня</div>' +
+        '<p class="hint">0 — нет, 5 — очень сильно. Это не оценка тебя, а наблюдение, чтобы видеть картину целиком.</p>' +
+        score05Html('emotions', D.data.emotions, e.emotions) +
+        '<div class="q">Порывы</div>' +
+        '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный. Если было действие — отметь это ниже.</p>' +
+        score05Html('urges', D.data.urges, e.urges) +
+        urgeActsHtml(e.urgeActs) +
+        '<div class="q">Что помогло сегодня</div>' +
+        '<p class="hint">Отметь навыки, которые использовал(а), даже если помогло немного. Так будет видно, что подходит именно тебе.</p>' +
+        chipGroup('skillsUsed', D.data.dbtSkills, e.skillsUsed, { small: true }) +
+        '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
         false) +
 
       section('extra', 'Дополнительно', extraPreview,
@@ -4248,6 +4660,14 @@ html.big-font body { zoom: 1.13; }
       else setPath(e, group, vals);
     });
 
+    // эмоции и порывы 0–5: выбранная кнопка в каждой строке
+    container.querySelectorAll('[data-score-row]').forEach(row => {
+      const path = row.getAttribute('data-score-path');
+      if (!path) return;
+      const on = row.querySelector('[data-score-val].is-on');
+      setPath(e, path, on ? Number(on.getAttribute('data-score-val')) : null);
+    });
+
     // настроение: как повлияла каждая выбранная тема (v25)
     const selectedMood = e.moodTags || [];
     const moodEffects = {};
@@ -4327,6 +4747,7 @@ html.big-font body { zoom: 1.13; }
       (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
     set('good', cnt((e.good || []).filter(Boolean).length));
     set('questions', cnt((e.questions || []).filter(Boolean).length));
+    set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length : (hasStateInfo(e) ? 'есть' : ''));
     const extra = isNum(e.energy) || isNum(e.irritability) || hasText(e.appetite) || e.panic || e.psychotic ||
       hasText(e.panicNote) || hasText(e.psychoticNote);
     set('extra', extra ? 'есть' : '');
@@ -4353,6 +4774,11 @@ html.big-font body { zoom: 1.13; }
       e.panic ? 'паника' : '',
       e.psychotic ? 'психотические симптомы' : ''
     ].filter(Boolean).join(' · '));
+    const stateBits = [];
+    if ((e.skillsUsed || []).length) stateBits.push('навыки: ' + e.skillsUsed.length);
+    const urgeMax = Object.values(e.urges || {}).filter(isNum).reduce((m, v) => Math.max(m, v), -1);
+    if (urgeMax >= 0) stateBits.push('порывы до ' + urgeMax + '/5');
+    set('state', stateBits.join(' · '));
     updateProgress(container, e);
     updateTileMeta(container, e);
   }
@@ -4595,6 +5021,25 @@ html.big-font body { zoom: 1.13; }
         if (!input) return;
         input.value = qscore.getAttribute('data-quick-val');
         markRange(input);
+        updatePreviews(container, date);
+        save(container, date);
+        return;
+      }
+
+      // оценки 0–5: эмоции и порывы. Повторное нажатие снимает оценку.
+      const scoreBtn = ev.target.closest('[data-score-val]');
+      if (scoreBtn) {
+        const row = scoreBtn.closest('[data-score-row]');
+        if (!row) return;
+        const wasOn = scoreBtn.classList.contains('is-on');
+        row.querySelectorAll('[data-score-val]').forEach(b => {
+          b.classList.remove('is-on');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        if (!wasOn) {
+          scoreBtn.classList.add('is-on');
+          scoreBtn.setAttribute('aria-pressed', 'true');
+        }
         updatePreviews(container, date);
         save(container, date);
         return;
@@ -5392,6 +5837,77 @@ html.big-font body { zoom: 1.13; }
     }).filter(Boolean).join('') + '</div>';
   }
 
+  /** Эмоции 0–5 за период: среднее и максимум. */
+  function emotionsHtml(summary) {
+    const defs = D.data.emotions || [];
+    let maxSeen = 0;
+    const cells = defs.map(d => {
+      const s = summary && summary[d.key];
+      if (!s || !s.n) return '';
+      if (s.max != null) maxSeen = Math.max(maxSeen, s.max);
+      return '<div class="emo-row"><span class="emo-label">' + U.esc(d.label) + '</span>' +
+        '<span class="emo-bar"><i style="width:' + Math.round((s.avg || 0) / 5 * 100) + '%"></i></span>' +
+        '<span class="emo-val">' + U.num(s.avg) + ' / макс ' + s.max + '</span></div>';
+    }).filter(Boolean).join('');
+    return cells ? '<div class="emo-list">' + cells + '</div>' : '';
+  }
+
+  /** Порывы 0–5: сколько дней были и когда было действие. */
+  function urgesHtml(summary) {
+    const rows = [];
+    for (const u of Object.values(summary || {})) {
+      if (!u.days.length && !u.actDates.length) continue;
+      let line = '<span class="urge-label">' + U.esc(u.label) + '</span>' +
+        '<span class="urge-days">' + u.days.length + ' ' + U.plural(u.days.length, 'день', 'дня', 'дней') +
+        (u.max != null ? ', макс ' + u.max + '/5' : '') + '</span>';
+      if (u.actDates.length) {
+        line += '<span class="urge-act">было действие: ' + u.actDates.length + ' ' +
+          U.plural(u.actDates.length, 'день', 'дня', 'дней') + '</span>';
+      }
+      rows.push('<div class="urge-row">' + line + '</div>');
+    }
+    return rows.length ? '<div class="urge-list">' + rows.join('') + '</div>' : '';
+  }
+
+  function skillsUsedHtml(list) {
+    if (!list || !list.length) return '';
+    return '<ul class="skill-used-list">' + list.map(s =>
+      '<li>' + U.esc(s.label) + ' <span class="good-date">' + s.days + ' ' +
+      U.plural(s.days, 'день', 'дня', 'дней') + '</span></li>').join('') + '</ul>';
+  }
+
+  const CHAIN_LABELS = [
+    ['vulnerability', 'Уязвимость'],
+    ['event', 'Событие'],
+    ['thoughts', 'Мысли'],
+    ['emotions', 'Эмоции'],
+    ['body', 'Тело'],
+    ['urge', 'Порыв'],
+    ['action', 'Действие'],
+    ['consequences', 'Последствия'],
+    ['skill', 'Навык'],
+    ['next', 'Что попробую']
+  ];
+
+  function chainRows(c) {
+    const rows = [];
+    for (const [key, label] of CHAIN_LABELS) {
+      const val = String(c[key] || '').trim();
+      if (val) rows.push({ label, val });
+    }
+    return rows;
+  }
+
+  function chainsHtml(list) {
+    return '<div class="chain-rep-list">' + (list || []).map(c => {
+      const rows = chainRows(c);
+      if (!rows.length) return '';
+      return '<div class="chain-rep"><div class="triad-rep-date">' + U.fmtDate(c.date) + '</div>' +
+        rows.map(r => '<div class="triad-rep-row"><span class="triad-rep-label">' + r.label + ':</span> ' +
+          U.esc(r.val) + '</div>').join('') + '</div>';
+    }).filter(Boolean).join('') + '</div>';
+  }
+
   /** Даты-якоря: нажатие открывает запись за этот день. */
   function linkDatesHtml(dates, limit) {
     const list = (dates || []).filter(d => U.isISODate(d));
@@ -5457,9 +5973,13 @@ html.big-font body { zoom: 1.13; }
       if (s) rows.push({ label, val: s });
     };
     add('Ранние признаки', plan.signs);
+    add('Что делать по шагам', plan.steps);
     add('Что помогает', plan.helps);
     add('Что не помогает', plan.notHelps);
-    add('Убрать подальше', plan.remove);
+    add('Люди и места', plan.people);
+    add('Профессионалы и службы', plan.pros);
+    add('Ограничить доступ к средствам', plan.remove);
+    add('Ради чего остаться', plan.reasons);
     if (plan.phrases && plan.phrases.length) add('Мои фразы', plan.phrases.join(' · '));
     if (plan.contacts && plan.contacts.length) {
       const list = plan.contacts.map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
@@ -5530,6 +6050,33 @@ html.big-font body { zoom: 1.13; }
         '<span class="card-preview">' + a.psychoticDays + ' ' + U.plural(a.psychoticDays, 'день', 'дня', 'дней') + '</span></div>' +
         '<div class="card-body">' + psychoticHtml(a.psychotic) +
         '<p class="hint">Отмечено тобой в разделе «Дополнительно» — обязательно расскажи врачу.</p></div></div>';
+    }
+
+    const emoHtml = emotionsHtml(a.emotions);
+    const urgeHtml = urgesHtml(a.urges);
+    if (emoHtml || urgeHtml) {
+      html += '<details class="card"><summary><span class="card-title">Состояние: эмоции и порывы</span>' +
+        '<span class="card-preview">' + (a.urgeDays ? a.urgeDays + ' дн. с порывами' : '0–5') + '</span></summary>' +
+        '<div class="card-body">' +
+        (emoHtml ? '<div class="q">Эмоции в среднем</div>' + emoHtml : '') +
+        (urgeHtml ? '<div class="q">Порывы</div>' + urgeHtml : '') +
+        '<p class="hint">Это твои собственные оценки от 0 до 5, а не диагноз. Сильные порывы и действия — важная информация для врача; о них стоит сказать прямо.</p>' +
+        '</div></details>';
+    }
+
+    if (a.skillsUsed && a.skillsUsed.length) {
+      html += '<details class="card"><summary><span class="card-title">Навыки, которые помогали</span>' +
+        '<span class="card-preview">' + a.skillsUsed.length + '</span></summary>' +
+        '<div class="card-body">' + skillsUsedHtml(a.skillsUsed) +
+        '<p class="hint">То, что ты отмечал(а) в разделе «Состояние». Даже небольшая помощь считается — это твои рабочие способы.</p></div></details>';
+    }
+
+    if (a.chains && a.chains.length) {
+      html += '<details class="card"><summary><span class="card-title">Разборы ситуаций</span>' +
+        '<span class="card-preview">' + a.chains.length + '</span></summary>' +
+        '<div class="card-body">' + chainsHtml(a.chains) +
+        '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button>' +
+        '<p class="hint">Разбор по шагам: что было, что думал(а) и чувствовал(а), что сделал(а) и что попробовать в следующий раз.</p></div></details>';
     }
 
     const linksAll = (a.linkItems && a.linkItems.length) ? a.linkItems : ((a.links || []).map(text => ({ text, dates: [] })));
@@ -5735,6 +6282,21 @@ html.big-font body { zoom: 1.13; }
         U.plural(a.psychoticDays, 'день', 'дня', 'дней') + ' — ' + items.join('; '));
     }
 
+    if (a.urgeDays || a.urgeActDays) {
+      const bits = [];
+      for (const u of Object.values(a.urges || {})) {
+        if (!u.days.length && !u.actDates.length) continue;
+        bits.push(U.esc(u.label.toLowerCase()) + ' — ' + u.days.length + ' дн.' +
+          (u.max != null ? ', макс ' + u.max + '/5' : '') +
+          (u.actDates.length ? ', действие ' + u.actDates.length + ' дн.' : ''));
+      }
+      if (bits.length) add('Порывы', bits.join('; '));
+    }
+
+    if (a.skillsUsed && a.skillsUsed.length) {
+      add('Навыки, которые помогали', a.skillsUsed.slice(0, 6).map(s => U.esc(s.label) + ' (' + s.days + ' дн.)').join('; '));
+    }
+
     if (a.questions && a.questions.length) {
       const qs = a.questions.slice(0, qLimit).map((q, i) => (i + 1) + '. ' + U.esc(q.text));
       if (a.questions.length > qLimit) qs.push('и ещё ' + (a.questions.length - qLimit));
@@ -5911,6 +6473,23 @@ html.big-font body { zoom: 1.13; }
       html += '<div class="rep-block"><h2>Психотические симптомы</h2>' + psychoticHtml(a.psychotic) + '</div>';
     }
 
+    const emoBlock = emotionsHtml(a.emotions);
+    const urgeBlock = urgesHtml(a.urges);
+    if (emoBlock || urgeBlock) {
+      html += '<div class="rep-block"><h2>Состояние: эмоции и порывы</h2>' +
+        (emoBlock ? '<p class="rep-note">Эмоции в среднем (0–5):</p>' + emoBlock : '') +
+        (urgeBlock ? '<p class="rep-note">Порывы 0–5 (сила желания, не действие):</p>' + urgeBlock : '') +
+        '</div>';
+    }
+
+    if (a.skillsUsed && a.skillsUsed.length) {
+      html += '<div class="rep-block"><h2>Навыки, которые помогали</h2>' + skillsUsedHtml(a.skillsUsed) + '</div>';
+    }
+
+    if (a.chains && a.chains.length) {
+      html += '<div class="rep-block"><h2>Разборы ситуаций</h2>' + chainsHtml(a.chains) + '</div>';
+    }
+
     if (a.sideEffects.length) {
       html += '<div class="rep-block"><h2>Что отмечалось</h2><p class="rep-note">' +
         a.sideEffects.slice(0, 10).map(s2 => U.esc(s2.term) + ' (' + s2.count + ')').join(', ') + '.</p></div>';
@@ -6001,6 +6580,43 @@ html.big-font body { zoom: 1.13; }
         const meta = psychoticMeta(p2);
         L.push('— ' + U.fmtDateShort(p2.date) + (p2.note ? ': ' + p2.note : '') +
           (meta ? ' (' + meta + ')' : ''));
+      }
+      L.push('');
+    }
+    if (a.urgeDays || a.urgeActDays) {
+      L.push('ПОРЫВЫ (0–5, оценка силы желания):');
+      for (const u of Object.values(a.urges || {})) {
+        if (!u.days.length && !u.actDates.length) continue;
+        L.push('— ' + u.label + ': ' + u.days.length + ' ' + U.plural(u.days.length, 'день', 'дня', 'дней') +
+          (u.max != null ? ', максимум ' + u.max + '/5' : '') +
+          (u.actDates.length ? ', было действие в ' + u.actDates.length + ' ' +
+            U.plural(u.actDates.length, 'день', 'дня', 'дней') : ''));
+      }
+      L.push('');
+    }
+    if (a.emotions) {
+      const emoBits = [];
+      for (const d of (D.data.emotions || [])) {
+        const e2 = a.emotions[d.key];
+        if (e2 && e2.n) emoBits.push(d.label.toLowerCase() + ' ' + U.num(e2.avg) + '/5');
+      }
+      if (emoBits.length) {
+        L.push('ЭМОЦИИ В СРЕДНЕМ (0–5): ' + emoBits.join(', '));
+        L.push('');
+      }
+    }
+    if (a.skillsUsed && a.skillsUsed.length) {
+      L.push('НАВЫКИ, КОТОРЫЕ ПОМОГАЛИ:');
+      for (const sk of a.skillsUsed) {
+        L.push('— ' + sk.label + ' (' + sk.days + ' ' + U.plural(sk.days, 'день', 'дня', 'дней') + ')');
+      }
+      L.push('');
+    }
+    if (a.chains && a.chains.length) {
+      L.push('РАЗБОРЫ СИТУАЦИЙ:');
+      for (const c of a.chains) {
+        L.push('— ' + U.fmtDate(c.date));
+        for (const r of chainRows(c)) L.push('  ' + r.label + ': ' + r.val.replace(/\s+/g, ' '));
       }
       L.push('');
     }
@@ -6356,7 +6972,224 @@ html.big-font body { zoom: 1.13; }
 
 </script>
 <script>
-/* Экран «План на трудный момент»: ранние признаки, что помогает, кому позвонить. */
+/* Экран «Разбор ситуации»: анализ поведенческой цепочки без самокритики. */
+(function () {
+  'use strict';
+  const D = (window.D = window.D || {});
+  const U = D.util;
+  const S = () => D.store;
+
+  const FIELDS = [
+    { key: 'vulnerability', label: 'Что сделало меня уязвимым', rows: 2,
+      ph: 'Например: мало спал(а), не ел(а), накопилась усталость, конфликт утром…' },
+    { key: 'event', label: 'Что произошло', rows: 2,
+      ph: 'Только факты, как камера: кто что сказал, что сделал(а)…' },
+    { key: 'thoughts', label: 'Мысли в этот момент', rows: 2,
+      ph: 'Например: «меня бросят», «я никому не нужен(на)», «всё бессмысленно»…' },
+    { key: 'emotions', label: 'Эмоции и насколько сильные', rows: 2,
+      ph: 'Например: стыд 4/5, страх 5/5, пустота 4/5…' },
+    { key: 'body', label: 'Что было в теле', rows: 2,
+      ph: 'Напряжение, тяжесть, дрожь, ком в горле, пустота в груди…' },
+    { key: 'urge', label: 'Порыв / что хотелось сделать', rows: 2,
+      ph: 'Например: исчезнуть, написать ему, навредить себе, выпить…' },
+    { key: 'action', label: 'Что я сделал(а)', rows: 2,
+      ph: 'Что было дальше — действие или бездействие…' },
+    { key: 'consequences', label: 'Последствия — сразу и потом', rows: 2,
+      ph: 'Что случилось сразу и что через час / на следующий день…' },
+    { key: 'skill', label: 'Навык, который помог или мог бы помочь', rows: 1, input: true,
+      ph: 'Например: TIPP, проверка фактов, противоположное действие…' },
+    { key: 'next', label: 'Что попробую в следующий раз', rows: 2,
+      ph: 'Один маленький шаг, который реально сделать…' }
+  ];
+
+  function chainPreview(c) {
+    const text = String(c.event || c.action || c.urge || '').trim().replace(/\s+/g, ' ');
+    return text.length > 38 ? text.slice(0, 38) + '…' : text;
+  }
+
+  function chainCardHtml(c, open) {
+    const date = c.date || U.todayISO();
+    const fields = FIELDS.map(f => {
+      const val = c[f.key] || '';
+      if (f.input) {
+        return '<label class="field chain-field"><span>' + f.label + '</span>' +
+          '<input class="inp" data-cfield="' + f.key + '" list="chainSkillList" placeholder="' +
+          U.esc(f.ph) + '" value="' + U.esc(val) + '"></label>';
+      }
+      return '<label class="field chain-field"><span>' + f.label + '</span>' +
+        '<textarea class="inp ta" rows="' + f.rows + '" data-cfield="' + f.key + '" placeholder="' +
+        U.esc(f.ph) + '">' + U.esc(val) + '</textarea></label>';
+    }).join('');
+    return '<details class="card chain-card"' + (open ? ' open' : '') +
+      ' data-chain-id="' + U.esc(c.id || '') + '">' +
+      '<summary><span class="card-title">Разбор · ' + U.esc(U.fmtDateShort(date)) + '</span>' +
+      '<span class="card-preview">' + U.esc(chainPreview(c)) + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="chain-head">' +
+      '<label class="field chain-date"><span>Дата</span>' +
+      '<input type="date" class="inp" data-cfield="date" max="' + U.todayISO() + '" value="' + U.esc(date) + '"></label>' +
+      '<span class="savestate" data-chain-state></span>' +
+      '<button type="button" class="row-del" data-chain-del aria-label="Удалить разбор">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      '</button></div>' +
+      '<p class="hint chain-hint">Пиши только то, что готов(а) показать врачу. Разбор — не самокритика: ищем звенья, на которые можно повлиять, и один навык.</p>' +
+      fields +
+      '</div></details>';
+  }
+
+  function render(container, signal) {
+    const chains = S().chains ? S().chains() : [];
+
+    let html = '<div class="view-head"><h1>Разбор ситуации</h1>' +
+      '<p class="sub">Когда что-то сильно накрыло — разбери по шагам, что привело к этому и что можно изменить в следующий раз.</p></div>';
+
+    html += '<div class="card chain-intro"><div class="card-body">' +
+      '<p class="hint">Это не самокритика и не «доказательство, что со мной что-то не так». У любой ситуации есть цепочка: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия. Мы ищем звенья, на которые можно повлиять, и один навык, который стоит попробовать.</p>' +
+      '<button type="button" class="btn primary" data-chain-add>+ Новый разбор</button>' +
+      '</div></div>';
+
+    html += '<datalist id="chainSkillList">' +
+      (D.data.dbtSkills || []).map(s => '<option value="' + U.esc(s) + '">').join('') +
+      '</datalist>';
+
+    html += '<div class="chain-list" data-chain-list>' +
+      (chains.length
+        ? chains.map(c => chainCardHtml(c, false)).join('')
+        : '<div class="empty chain-empty"><div class="empty-ico">🧩</div>' +
+          '<p>Пока нет разборов. Начни с одной ситуации, которая до сих пор задевает, — даже если она была давно.</p>' +
+          '<button type="button" class="btn primary" data-chain-add>+ Новый разбор</button></div>') +
+      '</div>';
+
+    html += '<div class="btn-col chain-bottom">' +
+      '<button type="button" class="btn" data-goto="#/help">Стало тяжело</button>' +
+      '<button type="button" class="btn" data-goto="#/today">Вернуться к дню</button>' +
+      '</div>';
+
+    html += '<p class="hint chain-note">Разборы хранятся только на телефоне и попадают в отчёт врачу за выбранный период.</p>';
+
+    container.innerHTML = html;
+    bind(container, signal);
+  }
+
+  function readChains(container) {
+    return Array.from(container.querySelectorAll('[data-chain-id]')).map(card => {
+      const c = D.data.blankChain();
+      c.id = card.getAttribute('data-chain-id') || U.uid();
+      card.querySelectorAll('[data-cfield]').forEach(el => {
+        c[el.getAttribute('data-cfield')] = el.value;
+      });
+      if (!U.isISODate(c.date) || c.date > U.todayISO()) {
+        c.date = U.todayISO();
+        const dateEl = card.querySelector('[data-cfield="date"]');
+        if (dateEl) dateEl.value = c.date;
+      }
+      return c;
+    });
+  }
+
+  function saveNow(container) {
+    if (!container || !document.body.contains(container)) return;
+    S().setChains(readChains(container));
+    container.querySelectorAll('[data-chain-state]').forEach(el => {
+      el.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    });
+  }
+
+  let pending = null;
+  function scheduleSave(container) {
+    if (pending) clearTimeout(pending.timer);
+    pending = {
+      container,
+      timer: setTimeout(() => {
+        const c = pending && pending.container;
+        pending = null;
+        saveNow(c);
+      }, 400)
+    };
+    container.querySelectorAll('[data-chain-state]').forEach(el => {
+      if (el.textContent !== 'Сохранение…') el.textContent = 'Сохранение…';
+    });
+  }
+
+  function flushPending() {
+    if (!pending) return;
+    const container = pending.container;
+    clearTimeout(pending.timer);
+    pending = null;
+    saveNow(container);
+  }
+
+  function addChain(container) {
+    flushPending();
+    const c = D.data.blankChain(U.todayISO());
+    c.id = U.uid();
+    c.createdAt = Date.now();
+    const host = container.querySelector('[data-chain-list]');
+    if (!host) return;
+    const empty = host.querySelector('.chain-empty');
+    if (empty) empty.remove();
+    host.insertAdjacentHTML('afterbegin', chainCardHtml(c, true));
+    const card = host.querySelector('[data-chain-id="' + c.id + '"]');
+    if (card) {
+      const first = card.querySelector('[data-cfield]');
+      if (first) first.focus();
+    }
+    D.toast('Новый разбор — заполняй по шагам');
+  }
+
+  function bind(container, signal) {
+    signal.addEventListener('abort', flushPending, { once: true });
+
+    container.addEventListener('input', ev => {
+      if (ev.target.matches('[data-cfield]')) scheduleSave(container);
+    }, { signal });
+
+    container.addEventListener('change', ev => {
+      if (ev.target.matches('[data-cfield]')) {
+        if (ev.target.matches('[data-cfield="date"]') &&
+            (!U.isISODate(ev.target.value) || ev.target.value > U.todayISO())) {
+          ev.target.value = U.todayISO();
+          D.toast('Дата разбора — не позже сегодня');
+        }
+        scheduleSave(container);
+      }
+    }, { signal });
+
+    container.addEventListener('click', ev => {
+      if (ev.target.closest('[data-chain-add]')) {
+        addChain(container);
+        return;
+      }
+      const del = ev.target.closest('[data-chain-del]');
+      if (del) {
+        const card = del.closest('[data-chain-id]');
+        if (!card) return;
+        const id = card.getAttribute('data-chain-id');
+        if (id) S().deleteChain(id);
+        card.remove();
+        D.toast('Разбор удалён');
+        const host = container.querySelector('[data-chain-list]');
+        if (host && !host.querySelector('[data-chain-id]')) {
+          host.innerHTML = '<div class="empty chain-empty"><div class="empty-ico">🧩</div>' +
+            '<p>Пока нет разборов. Начни с одной ситуации, которая до сих пор задевает, — даже если она была давно.</p>' +
+            '<button type="button" class="btn primary" data-chain-add>+ Новый разбор</button></div>';
+        }
+      }
+    }, { signal });
+  }
+
+  window.addEventListener('pagehide', flushPending);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPending();
+  });
+
+  D.views = D.views || {};
+  D.views.chains = { render };
+})();
+
+</script>
+<script>
+/* Экран «План на трудный момент»: план безопасности — признаки, шаги, люди, ограничение доступа. */
 (function () {
   'use strict';
   const D = (window.D = window.D || {});
@@ -6383,27 +7216,63 @@ html.big-font body { zoom: 1.13; }
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>План на трудный момент</h1>' +
-      '<p class="sub">Заполни заранее, пока относительно спокойно. В трудный момент открой «Стало тяжело» — там будут твои слова, дыхание и контакты.</p></div>';
+      '<p class="sub">Это план безопасности: заполни заранее, пока относительно спокойно. В трудный момент открой «Стало тяжело» — там будут твои слова, навыки, дыхание и контакты.</p></div>';
 
-    html += '<button type="button" class="btn primary plan-help-btn" data-goto="#/help">Стало тяжело — открыть помощь</button>';
+    html += '<div class="btn-col plan-top">' +
+      '<button type="button" class="btn primary" data-goto="#/help">Стало тяжело — открыть помощь</button>' +
+      '<button type="button" class="btn" data-goto="#/chains">Разбор ситуации</button>' +
+      '</div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Ранние признаки</span>' +
+    html += '<div class="card"><div class="card-head"><span class="card-title">1. Ранние признаки</span>' +
       '<span class="savestate" data-plan-state>Сохраняется само</span></div>' +
       '<div class="card-body">' +
       area('signs', 'Как я замечаю, что становится тяжелее', plan.signs,
-        'Например: перестаю отвечать близким, плохо сплю, всё сильнее тревожусь, хочется закрыться…', 3) +
+        'Например: перестаю отвечать близким, плохо сплю, всё сильнее тревожусь, хочется закрыться, появляются мысли «исчезнуть»…', 3) +
       '<p class="hint">Это не приговор, а подсказка себе: пора открыть помощь или позвонить близкому.</p>' +
       '</div></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Что помогает и что мешает</span></div>' +
+    html += '<div class="card"><div class="card-head"><span class="card-title">2. Что делать по шагам</span></div>' +
+      '<div class="card-body">' +
+      area('steps', 'Мои шаги по порядку', plan.steps,
+        'Например: 1) сказать себе «это пройдёт»; 2) подышать 4–4–4–4; 3) позвонить близкому; 4) выйти на улицу; 5) если не легче — 112…', 4) +
+      '<p class="hint">Маленькие конкретные шаги работают лучше, чем «взять себя в руки». Этот список будет в отчёте врачу.</p>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">3. Что помогает и что мешает</span></div>' +
       '<div class="card-body">' +
       area('helps', 'Что помогает', plan.helps,
         'Например: позвонить сестре, выйти на улицу, подышать, тёплый душ, любимая музыка…', 3) +
       '<p class="hint">Эти слова будут на экране «Стало тяжело» под рукой.</p>' +
       area('notHelps', 'Что не помогает или делает хуже', plan.notHelps,
-        'Например: оставаться одному, листать соцсети, не спать до утра…', 2) +
+        'Например: оставаться одному, листать соцсети, не спать до утра, спорить в переписке…', 2) +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">4. Люди и места</span></div>' +
+      '<div class="card-body">' +
+      area('people', 'К кому и куда можно пойти', plan.people,
+        'Например: к маме, к другу, в круглосуточное кафе, в парк, в храм…', 2) +
+      '<p class="hint">Место, где спокойнее и есть люди рядом, — тоже помощь. Не оставаться одному(ой) — это шаг, а не слабость.</p>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">5. Профессионалы и службы</span></div>' +
+      '<div class="card-body">' +
+      area('pros', 'Кто может помочь профессионально', plan.pros,
+        'Например: мой психиатр (телефон), психотерапевт, регистратура, кризисная линия…', 2) +
+      '<p class="hint">112 — если есть угроза жизни себе или другим. Он всегда на экране «Стало тяжело».</p>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">6. Ограничить доступ к средствам</span></div>' +
+      '<div class="card-body">' +
       area('remove', 'Что убрать подальше на это время', plan.remove,
-        'Например: алкоголь, кредитка, лишние дела, споры в переписке…', 2) +
+        'Например: таблетки с запасом — попросить близкого хранить; алкоголь; острые предметы; ключи от машины…', 3) +
+      '<p class="hint">Это делается заранее и не потому, что «слабость», а чтобы в самый трудный момент решение не принималось на пике. Если проще — попроси близкого помочь с этим.</p>' +
+      '</div></div>';
+
+    html += '<div class="card"><div class="card-head"><span class="card-title">7. Ради чего остаться</span></div>' +
+      '<div class="card-body">' +
+      area('reasons', 'Что для меня важно и ради чего я остаюсь', plan.reasons,
+        'Например: мама, кот, работа, музыка, планы, вера, желание увидеть, как всё наладится…', 3) +
+      '<p class="hint">В трудный момент память подводит — поэтому эти слова лучше держать записанными.</p>' +
       '</div></div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Кому позвонить</span>' +
@@ -6504,6 +7373,152 @@ html.big-font body { zoom: 1.13; }
     { n: 1, text: 'вкус, который чувствуешь', ph: 'Например: вода, чай…', many: '1 вкус, который чувствуешь' }
   ];
 
+  // Навыки ДБТ: кратко и по шагам, без специальных терминов там, где можно проще.
+  const SKILLS = [
+    {
+      title: 'TIPP — быстро снизить накал',
+      tag: 'когда «сейчас взорвусь»',
+      steps: [
+        'Температура: холодная вода на лицо или прохладный компресс на 30 секунд.',
+        'Интенсивная нагрузка: 10–15 минут быстрой ходьбы, приседаний или танцев.',
+        'Дыхание: выдох длиннее вдоха (например, вдох 4 — выдох 6).',
+        'Расслабление: напряги мышцы на 5 секунд и отпусти — по очереди руки, ноги, плечи.'
+      ]
+    },
+    {
+      title: 'ACCEPTS — переключиться на время',
+      tag: 'когда мысли крутятся по кругу',
+      steps: [
+        'Занятие: что-то, что требует рук или внимания.',
+        'Помощь другому: маленькое доброе дело.',
+        'Сравнение: вспомни момент, когда было так же тяжело, — и что помогло.',
+        'Эмоции: фильм, музыка, книга — вызвать другое чувство.',
+        'Вытеснение: мысленно поставь тяжёлую мысль «на полку до завтра».',
+        'Мысли: считай, вспоминай список, решай простую задачу.',
+        'Ощущения: ледяная вода, кислый вкус, сильный запах — на 1–2 минуты.'
+      ]
+    },
+    {
+      title: 'Самоуспокоение пятью чувствами',
+      tag: 'когда нужно «вернуться в тело»',
+      steps: [
+        'Зрение: найди 5 приятных или просто приятных глазу вещей.',
+        'Слух: включи музыку, звуки природы, шум дождя.',
+        'Вкус: медленно выпей чай, съешь что-то с ярким вкусом.',
+        'Запах: кофе, мята, любимые духи.',
+        'Осязание: плед, тёплый душ, мягкая игрушка, прохладная стена.'
+      ]
+    },
+    {
+      title: 'Противоположное действие',
+      tag: 'когда эмоция тянет в сторону',
+      steps: [
+        'Страх тянет спрятаться — сделай маленький шаг навстречу.',
+        'Стыд тянет молчать — скажи правду близкому или запиши её.',
+        'Грусть тянет лежать — встань и сделай одно маленькое дело.',
+        'Гнев тянет напасть — говори мягче и тише, чем хочется.',
+        'Важно: делай не «через силу», а на один маленький шаг.'
+      ]
+    },
+    {
+      title: 'Проверка фактов',
+      tag: 'когда мысль звучит как правда',
+      steps: [
+        'Что произошло на самом деле — как камера, без оценок?',
+        'Какую мысль я добавил(а) к фактам?',
+        'Какие доказательства за неё и какие против?',
+        'Как бы объяснил(а) это добрый друг?',
+        'Что я могу сделать, исходя из фактов, а не из страха?'
+      ]
+    },
+    {
+      title: 'Радикальное принятие',
+      tag: 'когда борешься с тем, что уже случилось',
+      steps: [
+        'Реальность уже произошла — спорить с ней бесполезно и больно.',
+        'Не нужно одобрять. Достаточно признать: «это так».',
+        'Спроси: «Что я всё ещё делаю, чтобы это было не так?»',
+        'Вернись к тому, на что можешь повлиять сегодня.',
+        'Повторяй: «Это больно, и я могу это выдержать».'
+      ]
+    },
+    {
+      title: 'DEAR MAN — попросить о важном',
+      tag: 'когда нужно сказать о своих потребностях',
+      steps: [
+        'Опиши ситуацию фактами.',
+        'Вырази чувства: «мне обидно, когда…».',
+        'Попроси конкретно и прямо.',
+        'Скажи, что будет хорошо для вас обоих.',
+        'Держи фокус: не уходи в старые обиды.',
+        'Говори уверенно, но не агрессивно.',
+        'Будь готов(а) к компромиссу.'
+      ]
+    },
+    {
+      title: 'GIVE — сохранить отношения',
+      tag: 'когда разговор важен',
+      steps: [
+        'Будь мягким(ой): без обвинений и «ты всегда».',
+        'Проявляй интерес: спрашивай и слушай.',
+        'Признавай чувства другого: «понимаю, почему тебе так».',
+        'Лёгкая манера: без давления и сарказма.'
+      ]
+    },
+    {
+      title: 'FAST — сохранить себя',
+      tag: 'чтобы не потерять себя в разговоре',
+      steps: [
+        'Будь справедлив(а) — к себе и другому.',
+        'Не извиняйся за то, что имеешь право просить.',
+        'Придерживайся своих ценностей.',
+        'Говори правду, без преувеличений.'
+      ]
+    },
+    {
+      title: 'PLEASE — забота о теле',
+      tag: 'основа устойчивости',
+      steps: [
+        'Лечи то, что болит, и принимай лекарства как назначено.',
+        'Ешь регулярно, не пропуская.',
+        'Избегай алкоголя и веществ — они усиливают качели.',
+        'Спи достаточно и в одно время.',
+        'Двигайся каждый день хотя бы немного.'
+      ]
+    },
+    {
+      title: 'Валидация — себе и близким',
+      tag: 'когда хочется сказать «да что тут такого»',
+      steps: [
+        'Фразы себе: «Мне больно, и это понятно».',
+        '«Я имею право на эти чувства, даже если не одобряю поведение».',
+        'Фразы близкому: «Я понимаю, почему тебе так тяжело».',
+        '«Это правда обидно». «Твои чувства имеют смысл».',
+        'Валидация не значит согласие — значит «я рядом и слышу».'
+      ]
+    },
+    {
+      title: 'Дыхание 4–4–4–4',
+      tag: '1–3 минуты',
+      steps: [
+        'Вдох 4 секунды — задержка 4 — выдох 4 — задержка 4.',
+        'Дыши спокойно, без усилия.',
+        'Если закружилась голова — вернись к обычному дыханию.'
+      ]
+    },
+    {
+      title: 'Заземление 5–4–3–2–1',
+      tag: 'вернуться в «здесь и сейчас»',
+      steps: [
+        'Назови 5 вещей, которые видишь.',
+        '4 вещи, которые можешь потрогать.',
+        '3 звука, которые слышишь.',
+        '2 запаха, которые чувствуешь.',
+        '1 вкус, который чувствуешь.'
+      ]
+    }
+  ];
+
   let breathMinutes = 1;
 
   function phoneHref(phone) {
@@ -6536,9 +7551,13 @@ html.big-font body { zoom: 1.13; }
         '<p class="help-block-text">' + U.esc(text) + '</p></div>');
     };
     add('Ранние признаки', plan.signs);
+    add('Что делать по шагам', plan.steps);
     add('Что помогает', plan.helps);
     add('Что не помогает', plan.notHelps);
-    add('Убрать подальше', plan.remove);
+    add('Люди и места', plan.people);
+    add('Профессионалы и службы', plan.pros);
+    add('Ограничить доступ к средствам', plan.remove);
+    add('Ради чего остаться', plan.reasons);
     if (plan.contacts.length) {
       blocks.push('<div class="help-block"><div class="help-block-title">Кому позвонить</div><div class="help-plan-contacts">' +
         plan.contacts.map(c => {
@@ -6612,6 +7631,16 @@ html.big-font body { zoom: 1.13; }
     return out.join('');
   }
 
+  function skillsHtml() {
+    return '<div class="skill-list">' + SKILLS.map((s, i) =>
+      '<details class="skill-item">' +
+      '<summary><span class="skill-title">' + U.esc(s.title) + '</span>' +
+      '<span class="skill-tag">' + U.esc(s.tag) + '</span></summary>' +
+      '<div class="skill-body"><ol class="skill-steps">' +
+      s.steps.map(x => '<li>' + U.esc(x) + '</li>').join('') + '</ol></div>' +
+      '</details>').join('') + '</div>';
+  }
+
   function render(container, signal) {
     const plan = S().plan();
 
@@ -6655,8 +7684,16 @@ html.big-font body { zoom: 1.13; }
       '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
       '</div></div>';
 
+    html += '<div class="card"><div class="card-head"><span class="card-title">Навыки: что можно попробовать</span>' +
+      '<span class="card-preview">' + SKILLS.length + ' · нажми, чтобы открыть</span></div>' +
+      '<div class="card-body">' +
+      '<p class="hint">Это навыки из ДБТ — их можно пробовать по одному. Не обязательно делать «правильно»: подойдёт то, что чуть-чуть легче.</p>' +
+      skillsHtml() +
+      '<p class="hint">Если после навыка не стало легче — это не провал. Попробуй другой или позвони близкому.</p>' +
+      '</div></div>';
+
     html += '<div class="card"><div class="card-head"><span class="card-title">Мой план</span>' +
-      '<span class="card-preview">' + (planHasContent(plan) ? 'на трудный момент' : 'пока пусто') + '</span></div>' +
+      '<span class="card-preview">' + (planHasContent(plan) ? 'план безопасности' : 'пока пусто') + '</span></div>' +
       '<div class="card-body">' + planHtml(plan) + '</div></div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Мои фразы</span>' +
@@ -6673,6 +7710,7 @@ html.big-font body { zoom: 1.13; }
       '<div class="card-body">' + supportsHtml() + '</div></div>';
 
     html += '<div class="btn-col help-bottom">' +
+      '<button type="button" class="btn" data-goto="#/chains">Разбор ситуации</button>' +
       '<button type="button" class="btn" data-goto="#/plan">План на трудный момент</button>' +
       '<button type="button" class="btn" data-goto="#/today">Вернуться к дню</button>' +
       '</div>';
@@ -7310,10 +8348,15 @@ html.big-font body { zoom: 1.13; }
       '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
       '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
 
+    html += '<div class="card"><div class="card-head"><span class="card-title">Разбор ситуации</span>' +
+      '<span class="card-preview">' + D.store.chains().length + '</span></div><div class="card-body">' +
+      '<p class="hint">Пошаговый разбор: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия → навык. Без самокритики — ищем, на что можно повлиять.</p>' +
+      '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div></div>';
+
     html += '<div class="card"><div class="card-head"><span class="card-title">План на трудный момент</span>' +
       '<span class="card-preview">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'заполнен' : 'пока пусто') +
       '</span></div><div class="card-body">' +
-      '<p class="hint">Ранние признаки, что помогает, что убрать подальше и кому позвонить. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
+      '<p class="hint">План безопасности: признаки кризиса, шаги, люди и места, ограничение доступа к средствам, ради чего остаться, контакты. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
       '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div></div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +
@@ -7707,6 +8750,7 @@ html.big-font body { zoom: 1.13; }
       analysis: () => D.views.analysis.render(view, signal),
       report: () => D.views.report.render(view, signal),
       visits: () => D.views.visits.render(view, signal),
+      chains: () => D.views.chains.render(view, signal),
       help: () => D.views.help.render(view, signal),
       plan: () => D.views.plan.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
@@ -7733,7 +8777,7 @@ html.big-font body { zoom: 1.13; }
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
       triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', visits: 'Приёмы у врача',
-      help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
+      chains: 'Разбор ситуации', help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
     })[name] + ' · Дневник состояния';
   }
 
