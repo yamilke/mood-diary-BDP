@@ -169,30 +169,40 @@
     return cp[key] || '';
   }
 
+  function choiceRows(cp) {
+    const rows = [];
+    for (const [key, label] of CHOICE_LABELS) {
+      const val = choicePointValue(cp, key);
+      if (val) rows.push({ label, val });
+    }
+    return rows;
+  }
+
   function choicePointsHtml(list) {
     return (list || []).map(cp => {
-      const rows = [];
-      for (const [key, label] of CHOICE_LABELS) {
-        const val = choicePointValue(cp, key);
-        if (!val) continue;
-        rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>');
-      }
+      const rows = choiceRows(cp).map(r =>
+        '<div class="triad-rep-row"><span class="triad-rep-label">' + r.label + ':</span> ' + U.esc(r.val) + '</div>');
       if (!rows.length) return '';
       return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(cp.date) + '</div>' + rows.join('') + '</div>';
     }).filter(Boolean).join('');
   }
 
+  function visitRows(v) {
+    const rows = [];
+    if (v.doctor) rows.push({ label: 'Врач', val: v.doctor });
+    if (v.changes) rows.push({ label: 'Изменили', val: v.changes });
+    if (v.said) rows.push({ label: 'Сказал', val: v.said });
+    if (v.next) rows.push({ label: 'Дальше', val: v.next });
+    return rows;
+  }
+
   function visitsHtml(list) {
     return '<div class="visit-rep-list">' + (list || []).map(v => {
-      const rows = [];
-      if (v.doctor) rows.push(['Врач', v.doctor]);
-      if (v.changes) rows.push(['Изменили', v.changes]);
-      if (v.said) rows.push(['Сказал', v.said]);
-      if (v.next) rows.push(['Дальше', v.next]);
+      const rows = visitRows(v);
       if (!rows.length) return '';
       return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(v.date) + '</div>' +
-        rows.map(([label, val]) => '<div class="triad-rep-row"><span class="triad-rep-label">' +
-          label + ':</span> ' + U.esc(val) + '</div>').join('') + '</div>';
+        rows.map(r => '<div class="triad-rep-row"><span class="triad-rep-label">' +
+          r.label + ':</span> ' + U.esc(r.val) + '</div>').join('') + '</div>';
     }).filter(Boolean).join('') + '</div>';
   }
 
@@ -252,13 +262,13 @@
     }
   }
 
-  /** План на трудный момент для полного отчёта. */
-  function planReportHtml(plan) {
-    if (!plan || !(D.data && D.data.planHasContent && D.data.planHasContent(plan))) return '';
+  /** План на трудный момент: одни и те же строки для HTML-отчёта и текста. */
+  function planRows(plan) {
+    if (!plan || !(D.data && D.data.planHasContent && D.data.planHasContent(plan))) return [];
     const rows = [];
     const add = (label, val) => {
       const s = String(val || '').trim();
-      if (s) rows.push([label, s]);
+      if (s) rows.push({ label, val: s });
     };
     add('Ранние признаки', plan.signs);
     add('Что помогает', plan.helps);
@@ -269,21 +279,31 @@
       const list = plan.contacts.map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
       if (list.length) add('Кому позвонить', list.join('; '));
     }
-    if (!rows.length) return '';
-    return rows.map(([label, val]) =>
-      '<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>').join('');
+    return rows;
+  }
+
+  /** План на трудный момент для полного отчёта. */
+  function planReportHtml(plan) {
+    return planRows(plan).map(r =>
+      '<div class="triad-rep-row"><span class="triad-rep-label">' + r.label + ':</span> ' + U.esc(r.val) + '</div>').join('');
+  }
+
+  function triadRows(t) {
+    const rows = [];
+    for (const mode of ['cbt', 'act']) {
+      for (const [key, label] of TRIAD_LABELS[mode]) {
+        const val = t[mode] && t[mode][key];
+        if (val) rows.push({ prefix: mode === 'cbt' ? 'КПТ' : 'АСТ', label, val });
+      }
+    }
+    return rows;
   }
 
   function triadsHtml(list) {
     return list.map(t => {
-      const rows = [];
-      for (const mode of ['cbt', 'act']) {
-        for (const [key, label] of TRIAD_LABELS[mode]) {
-          const val = t[mode] && t[mode][key];
-          if (val) rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' +
-            (mode === 'cbt' ? 'КПТ' : 'АСТ') + ' · ' + label + ':</span> ' + U.esc(val) + '</div>');
-        }
-      }
+      const rows = triadRows(t).map(r =>
+        '<div class="triad-rep-row"><span class="triad-rep-label">' +
+        r.prefix + ' · ' + r.label + ':</span> ' + U.esc(r.val) + '</div>');
       if (!rows.length) return '';
       return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(t.date) + '</div>' + rows.join('') + '</div>';
     }).filter(Boolean).join('');
@@ -828,10 +848,13 @@
     if (a.visits && a.visits.length) {
       L.push('ПРИЁМЫ У ВРАЧА:');
       for (const v of a.visits) {
+        const rows = visitRows(v);
+        if (!rows.length) continue;
         L.push('— ' + U.fmtDate(v.date) + (v.doctor ? ', врач: ' + v.doctor : ''));
-        if (v.changes) L.push('  изменили: ' + v.changes);
-        if (v.said) L.push('  сказал: ' + v.said);
-        if (v.next) L.push('  дальше: ' + v.next);
+        for (const r of rows) {
+          if (r.label === 'Врач') continue;
+          L.push('  ' + r.label.toLowerCase() + ': ' + r.val);
+        }
       }
       L.push('');
     }
@@ -860,34 +883,17 @@
       }
       L.push('');
     }
-    const planText = getPlan();
-    if (planText && D.data && D.data.planHasContent && D.data.planHasContent(planText)) {
+    const pRows = planRows(getPlan());
+    if (pRows.length) {
       L.push('ПЛАН НА ТРУДНЫЙ МОМЕНТ:');
-      const pRows = [
-        ['Ранние признаки', planText.signs],
-        ['Что помогает', planText.helps],
-        ['Что не помогает', planText.notHelps],
-        ['Убрать подальше', planText.remove]
-      ];
-      for (const [label, val] of pRows) {
-        const s2 = String(val || '').trim();
-        if (s2) L.push('— ' + label + ': ' + s2);
-      }
-      if (planText.phrases && planText.phrases.length) L.push('— Мои фразы: ' + planText.phrases.join(' · '));
-      const contacts = (planText.contacts || []).map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
-      if (contacts.length) L.push('— Кому позвонить: ' + contacts.join('; '));
+      for (const r of pRows) L.push('— ' + r.label + ': ' + r.val);
       L.push('');
     }
     if (a.triads && a.triads.length) {
       L.push('ТРИАДА (КПТ / АСТ):');
       for (const t of a.triads) {
         L.push('— ' + U.fmtDate(t.date));
-        for (const mode of ['cbt', 'act']) {
-          for (const [key, label] of TRIAD_LABELS[mode]) {
-            const val = t[mode] && t[mode][key];
-            if (val) L.push('  ' + (mode === 'cbt' ? 'КПТ' : 'АСТ') + ' · ' + label + ': ' + val);
-          }
-        }
+        for (const r of triadRows(t)) L.push('  ' + r.prefix + ' · ' + r.label + ': ' + r.val);
       }
       L.push('');
     }
@@ -900,10 +906,7 @@
       L.push('ТОЧКА ВЫБОРА (ОТ / К):');
       for (const cp of a.choicePoints) {
         L.push('— ' + U.fmtDate(cp.date));
-        for (const [key, label] of CHOICE_LABELS) {
-          const val = choicePointValue(cp, key);
-          if (val) L.push('  ' + label + ': ' + val);
-        }
+        for (const r of choiceRows(cp)) L.push('  ' + r.label + ': ' + r.val);
       }
       L.push('');
     }

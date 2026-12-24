@@ -156,18 +156,19 @@
   const MOOD_DIR_LABELS = { better: 'улучшило', worse: 'ухудшило', mixed: 'по-разному' };
   const MOOD_DIR_SUMMARY = { better: 'улучшало', worse: 'ухудшало', mixed: 'по-разному' };
 
-  /** «чаще ухудшало (9 из 12)» — по счётчикам направлений темы. */
+  /** «чаще ухудшало (9 из 12)» — по счётчикам направлений темы; при равенстве — «направления разделились (2 и 2)». */
   function moodDirSummary(dirs) {
     if (!dirs || typeof dirs !== 'object') return '';
     const keys = ['worse', 'better', 'mixed'];
-    let total = 0, best = '', bestN = 0;
-    for (const k of keys) {
-      const n = dirs[k] || 0;
-      total += n;
-      if (n > bestN) { best = k; bestN = n; }
+    const counts = keys.map(k => Math.max(0, Number(dirs[k]) || 0));
+    const total = counts.reduce((s, n) => s + n, 0);
+    const bestN = Math.max.apply(null, counts);
+    if (!total || !bestN) return '';
+    const leaders = keys.filter((k, i) => counts[i] === bestN);
+    if (leaders.length > 1) {
+      return 'направления разделились (' + leaders.map(() => bestN).join(' и ') + ')';
     }
-    if (!total || !best) return '';
-    return 'чаще ' + MOOD_DIR_SUMMARY[best] + ' (' + bestN + ' из ' + total + ')';
+    return 'чаще ' + MOOD_DIR_SUMMARY[leaders[0]] + ' (' + bestN + ' из ' + total + ')';
   }
 
   D.util = {

@@ -737,13 +737,18 @@
     const panicDays = entries.filter(e => e.panic).length;
 
     // самая длинная серия дней подряд с настроением ≤ 4
-    let streak = 0, lowMoodStreak = 0;
+    // (серия прерывается днём без оценки настроения и пропущенным днём)
+    let streak = 0, streakRun = [], lowMoodStreak = 0, lowMoodStreakDates = [];
     for (const e of filled) {
       if (isNum(e.mood) && e.mood <= 4) {
+        const prevDate = streakRun.length ? streakRun[streakRun.length - 1] : null;
+        if (prevDate && Math.abs(U.daysBetween(prevDate, e.date)) !== 1) { streak = 0; streakRun = []; }
         streak++;
-        if (streak > lowMoodStreak) lowMoodStreak = streak;
-      } else if (isNum(e.mood) && e.mood > 4) {
+        streakRun.push(e.date);
+        if (streak > lowMoodStreak) { lowMoodStreak = streak; lowMoodStreakDates = streakRun.slice(); }
+      } else {
         streak = 0;
+        streakRun = [];
       }
     }
 
@@ -948,6 +953,7 @@
       psychoticDays,
       psychotic: psychoticList,
       lowMoodStreak,
+      lowMoodStreakDates,
       dreams: countDreams(entries),
       meds,
       sideEffects,
@@ -1112,13 +1118,7 @@
     }
 
     if (a.lowMoodStreak >= 3) {
-      const streakDates = [];
-      let run = [];
-      for (const e of a.filled) {
-        if (isNum(e.mood) && e.mood <= 4) run.push(e.date);
-        else { if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run); run = []; }
-      }
-      if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run);
+      const streakDates = a.lowMoodStreakDates || [];
       add('Было ' + a.lowMoodStreak + ' ' + U.plural(a.lowMoodStreak, 'день', 'дня', 'дней') +
         ' подряд с настроением 4/10 или ниже' +
         (streakDates.length ? ' (' + dayList(streakDates, 5) + ')' : '') + ' — это стоит показать врачу.', streakDates);

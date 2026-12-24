@@ -403,6 +403,7 @@
   /* ---------- рендер ---------- */
 
   function render(container, date, signal) {
+    flushPendingSave();
     const e = S().entry(date);
     const isToday = date === U.todayISO();
     const prev = U.addDays(date, -1);
@@ -431,6 +432,14 @@
       : '';
 
     const html = '' +
+      (isToday && S().loadCorrupt
+        ? '<div class="card alert-card corrupt-card" data-corrupt-card>' +
+          '<div class="card-head"><span class="card-title">Не удалось прочитать записи</span></div>' +
+          '<div class="card-body"><p>Сохранённые на телефоне данные повреждены и не открылись. ' +
+          'Исходный текст мы не удаляли. Загрузи бэкап в настройках или начни с чистого листа.</p>' +
+          '<button type="button" class="btn primary" data-goto="#/settings">Загрузить бэкап</button> ' +
+          '<button type="button" class="btn" data-clear-corrupt>Начать заново</button></div></div>'
+        : '') +
       (showIntro
         ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
           '<div class="card-body"><ul class="intro-list">' +
@@ -702,7 +711,32 @@
 
   /* ---------- сохранение ---------- */
 
+  // Ввод текста и движение ползунка не пишут в localStorage на каждый символ:
+  // сначала короткая пауза, а если уйти со страницы — сбрасываем сразу.
+  const SAVE_DELAY = 400;
+  let pendingSave = null;
+
+  function flushPendingSave() {
+    if (!pendingSave) return;
+    const p = pendingSave;
+    clearTimeout(p.timer);
+    pendingSave = null;
+    p.run();
+  }
+
+  function scheduleSave(container, date) {
+    if (pendingSave) clearTimeout(pendingSave.timer);
+    const run = () => {
+      if (pendingSave && pendingSave.run === run) pendingSave = null;
+      save(container, date);
+    };
+    pendingSave = { timer: setTimeout(run, SAVE_DELAY), run };
+    const st = container.querySelector('[data-savestate]');
+    if (st && st.textContent !== 'Сохранение…') st.textContent = 'Сохранение…';
+  }
+
   function save(container, date) {
+    if (pendingSave) { clearTimeout(pendingSave.timer); pendingSave = null; }
     const e = collect(container, date);
     const hasAny = D.analyze.hasContent(e) ||
       (e.good && e.good.length) || (e.questions && e.questions.length) ||
@@ -751,7 +785,7 @@
         if (wrap) wrap.hidden = !el.checked;
       }
       updatePreviews(container, date);
-      save(container, date);
+      scheduleSave(container, date);
     };
 
     const opts = { signal };
@@ -775,6 +809,16 @@
         S().save();
         const card = introDone.closest('.intro-card');
         if (card) card.remove();
+        return;
+      }
+
+      // «Начать заново» после повреждения данных
+      const clearCorruptBtn = ev.target.closest('[data-clear-corrupt]');
+      if (clearCorruptBtn) {
+        S().clearCorrupt(true);
+        const c = clearCorruptBtn.closest('[data-corrupt-card]');
+        if (c) c.remove();
+        D.toast('Можно начинать заново');
         return;
       }
 
@@ -1095,6 +1139,12 @@
     }, opts);
   }
 
+  // не теряем последние введённые символы при уходе со страницы / сворачивании
+  window.addEventListener('pagehide', flushPendingSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendingSave();
+  });
+
   D.views = D.views || {};
-  D.views.entry = { render, save, collect };
+  D.views.entry = { render, save, collect, flushPendingSave };
 })();

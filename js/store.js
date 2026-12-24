@@ -682,7 +682,17 @@
     }
     out.symptomDetails = {};
     out.meds = Array.isArray(e.meds)
-      ? e.meds.map(m => Object.assign({ id: U.uid(), name: '', dose: '', time: '', effect: '' }, m && typeof m === 'object' ? m : {}))
+      ? e.meds.map(m => {
+          const src = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+          const id = src.id != null && String(src.id).trim() ? String(src.id) : U.uid();
+          return {
+            id,
+            name: src.name == null ? '' : String(src.name),
+            dose: src.dose == null ? '' : String(src.dose),
+            time: src.time == null ? '' : String(src.time),
+            effect: src.effect == null ? '' : String(src.effect)
+          };
+        })
       : [];
     out.good = [];
     out.goodStarred = [];
@@ -718,19 +728,33 @@
   const store = {
     KEY, VERSION,
     state: null,
+    loadCorrupt: false, // true, если при запуске сохранённые данные не прочитались
 
     load() {
       let raw = null;
       try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+      this.loadCorrupt = false;
       if (!raw) { this.state = defaultState(); return this.state; }
       try {
         const parsed = JSON.parse(raw);
         this.state = this.migrate(parsed);
       } catch (e) {
         console.error('Не удалось прочитать сохранённые данные', e);
+        // не теряем исходный текст: кладём его в резервный ключ, пока пользователь не решит, что делать
+        try { localStorage.setItem(KEY + '.broken', raw); } catch (e2) { /* нет места — хотя бы не перезаписываем основной ключ */ }
+        this.loadCorrupt = true;
         this.state = defaultState();
       }
       return this.state;
+    },
+
+    /** Убираем флаг повреждения и резервную копию; startFresh — начать с чистого листа (стереть и основной ключ). */
+    clearCorrupt(startFresh) {
+      this.loadCorrupt = false;
+      try { localStorage.removeItem(KEY + '.broken'); } catch (e) { /* нечего удалять */ }
+      if (startFresh) {
+        try { localStorage.removeItem(KEY); } catch (e) { /* нечего удалять */ }
+      }
     },
 
     migrate(parsed) {
@@ -843,9 +867,9 @@
       return this.state.plan;
     },
 
-    /** Даты записей, по убыванию. */
+    /** Даты записей, по убыванию. Одна и та же выборка для dates() и count(). */
     dates() {
-      return Object.keys(this.state.entries).sort().reverse();
+      return Object.keys(this.state.entries).filter(d => this.hasEntry(d)).sort().reverse();
     },
 
     /** Записи за последние n дней (включая сегодня), по возрастанию даты. */
@@ -858,7 +882,7 @@
         .map(d => normalizeEntry(this.state.entries[d], d));
     },
 
-    count() { return Object.keys(this.state.entries).filter(d => this.hasEntry(d)).length; },
+    count() { return this.dates().length; },
 
     settings() { return this.state.settings; },
 
@@ -935,8 +959,16 @@
           typeof data.entries !== 'object' || Array.isArray(data.entries)) {
         throw new Error('Это не файл дневника');
       }
+      const prev = this.state;
+      const prevOk = this.lastSaveOk;
       this.state = this.migrate(data);
-      this.save();
+      if (!this.save()) {
+        // не хватило места: возвращаем старые данные, чтобы не потерять их молча
+        this.state = prev;
+        this.lastSaveOk = prevOk;
+        throw new Error('Не хватило места в памяти браузера — бэкап не загружен, старые записи остались на месте');
+      }
+      this.clearCorrupt();
       return this.count();
     },
 

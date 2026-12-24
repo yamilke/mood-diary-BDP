@@ -1,27 +1,14 @@
 /* Офлайн-режим: кэшируем оболочку приложения. */
-const CACHE = 'mooddiary-v25';
+const CACHE = 'mooddiary-v26';
 const ASSETS = [
   './',
   './index.html',
-  './css/style.css',
-  './js/util.js',
-  './js/store.js',
-  './js/analysis.js',
-  './js/entry.js',
-  './js/history.js',
-  './js/report.js',
-  './js/visits.js',
-  './js/plan.js',
-  './js/help.js',
-  './js/triad.js',
-  './js/settings.js',
-  './js/app.js',
   './manifest.webmanifest',
-  './icons/icon.svg',
+  './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/icon.svg'
 ];
 
 self.addEventListener('install', event => {

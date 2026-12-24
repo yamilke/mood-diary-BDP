@@ -36,13 +36,16 @@
       const r = t.getAttribute('data-route');
       const active = r === name || (name === 'entry' && r === 'today');
       t.classList.toggle('is-active', active);
-      t.setAttribute('aria-current', active ? 'page' : 'false');
+      if (active) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
     });
   }
 
   let renderAC = null;
 
   function render() {
+    // если на «Сегодня» осталось отложенное сохранение — записываем его до смены экрана
+    if (D.views && D.views.entry && D.views.entry.flushPendingSave) D.views.entry.flushPendingSave();
     // снимаем обработчики предыдущего экрана, чтобы они не накапливались
     if (renderAC) renderAC.abort();
     renderAC = new AbortController();
@@ -53,6 +56,12 @@
 
     // «сырые» и несуществующие даты (2026-02-31, 0000-00-00…) не открываем
     if (name === 'entry' && !U.isISODate(r.params[0] || '')) {
+      location.replace('#/today');
+      return;
+    }
+    // будущие дни заполнять не нужно: анализ их всё равно не учитывает
+    if (name === 'entry' && r.params[0] > U.todayISO()) {
+      D.toast('Будущие дни заполнять не нужно — открыт сегодняшний');
       location.replace('#/today');
       return;
     }
@@ -80,7 +89,17 @@
     }
 
     setActiveTab(name);
-    map[name]();
+    try {
+      map[name]();
+    } catch (err) {
+      // любой сбой экрана не должен оставлять пустой белый экран
+      console.error('Ошибка экрана «' + name + '»', err);
+      view.innerHTML = '<div class="empty"><div class="empty-ico">⚠️</div>' +
+        '<h2>Что-то пошло не так</h2>' +
+        '<p>Экран не смог открыться. Записи на телефоне целы — попробуй вернуться на «Сегодня» или загрузить бэкап в настройках.</p>' +
+        '<button type="button" class="btn primary" data-goto="#/today">На Сегодня</button> ' +
+        '<button type="button" class="btn" data-goto="#/settings">Настройки</button></div>';
+    }
     window.scrollTo(0, 0);
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',

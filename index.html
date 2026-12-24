@@ -1069,18 +1069,19 @@ html.big-font body { zoom: 1.13; }
   const MOOD_DIR_LABELS = { better: 'улучшило', worse: 'ухудшило', mixed: 'по-разному' };
   const MOOD_DIR_SUMMARY = { better: 'улучшало', worse: 'ухудшало', mixed: 'по-разному' };
 
-  /** «чаще ухудшало (9 из 12)» — по счётчикам направлений темы. */
+  /** «чаще ухудшало (9 из 12)» — по счётчикам направлений темы; при равенстве — «направления разделились (2 и 2)». */
   function moodDirSummary(dirs) {
     if (!dirs || typeof dirs !== 'object') return '';
     const keys = ['worse', 'better', 'mixed'];
-    let total = 0, best = '', bestN = 0;
-    for (const k of keys) {
-      const n = dirs[k] || 0;
-      total += n;
-      if (n > bestN) { best = k; bestN = n; }
+    const counts = keys.map(k => Math.max(0, Number(dirs[k]) || 0));
+    const total = counts.reduce((s, n) => s + n, 0);
+    const bestN = Math.max.apply(null, counts);
+    if (!total || !bestN) return '';
+    const leaders = keys.filter((k, i) => counts[i] === bestN);
+    if (leaders.length > 1) {
+      return 'направления разделились (' + leaders.map(() => bestN).join(' и ') + ')';
     }
-    if (!total || !best) return '';
-    return 'чаще ' + MOOD_DIR_SUMMARY[best] + ' (' + bestN + ' из ' + total + ')';
+    return 'чаще ' + MOOD_DIR_SUMMARY[leaders[0]] + ' (' + bestN + ' из ' + total + ')';
   }
 
   D.util = {
@@ -1779,7 +1780,17 @@ html.big-font body { zoom: 1.13; }
     }
     out.symptomDetails = {};
     out.meds = Array.isArray(e.meds)
-      ? e.meds.map(m => Object.assign({ id: U.uid(), name: '', dose: '', time: '', effect: '' }, m && typeof m === 'object' ? m : {}))
+      ? e.meds.map(m => {
+          const src = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+          const id = src.id != null && String(src.id).trim() ? String(src.id) : U.uid();
+          return {
+            id,
+            name: src.name == null ? '' : String(src.name),
+            dose: src.dose == null ? '' : String(src.dose),
+            time: src.time == null ? '' : String(src.time),
+            effect: src.effect == null ? '' : String(src.effect)
+          };
+        })
       : [];
     out.good = [];
     out.goodStarred = [];
@@ -1815,19 +1826,33 @@ html.big-font body { zoom: 1.13; }
   const store = {
     KEY, VERSION,
     state: null,
+    loadCorrupt: false, // true, если при запуске сохранённые данные не прочитались
 
     load() {
       let raw = null;
       try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+      this.loadCorrupt = false;
       if (!raw) { this.state = defaultState(); return this.state; }
       try {
         const parsed = JSON.parse(raw);
         this.state = this.migrate(parsed);
       } catch (e) {
         console.error('Не удалось прочитать сохранённые данные', e);
+        // не теряем исходный текст: кладём его в резервный ключ, пока пользователь не решит, что делать
+        try { localStorage.setItem(KEY + '.broken', raw); } catch (e2) { /* нет места — хотя бы не перезаписываем основной ключ */ }
+        this.loadCorrupt = true;
         this.state = defaultState();
       }
       return this.state;
+    },
+
+    /** Убираем флаг повреждения и резервную копию; startFresh — начать с чистого листа (стереть и основной ключ). */
+    clearCorrupt(startFresh) {
+      this.loadCorrupt = false;
+      try { localStorage.removeItem(KEY + '.broken'); } catch (e) { /* нечего удалять */ }
+      if (startFresh) {
+        try { localStorage.removeItem(KEY); } catch (e) { /* нечего удалять */ }
+      }
     },
 
     migrate(parsed) {
@@ -1940,9 +1965,9 @@ html.big-font body { zoom: 1.13; }
       return this.state.plan;
     },
 
-    /** Даты записей, по убыванию. */
+    /** Даты записей, по убыванию. Одна и та же выборка для dates() и count(). */
     dates() {
-      return Object.keys(this.state.entries).sort().reverse();
+      return Object.keys(this.state.entries).filter(d => this.hasEntry(d)).sort().reverse();
     },
 
     /** Записи за последние n дней (включая сегодня), по возрастанию даты. */
@@ -1955,7 +1980,7 @@ html.big-font body { zoom: 1.13; }
         .map(d => normalizeEntry(this.state.entries[d], d));
     },
 
-    count() { return Object.keys(this.state.entries).filter(d => this.hasEntry(d)).length; },
+    count() { return this.dates().length; },
 
     settings() { return this.state.settings; },
 
@@ -2032,8 +2057,16 @@ html.big-font body { zoom: 1.13; }
           typeof data.entries !== 'object' || Array.isArray(data.entries)) {
         throw new Error('Это не файл дневника');
       }
+      const prev = this.state;
+      const prevOk = this.lastSaveOk;
       this.state = this.migrate(data);
-      this.save();
+      if (!this.save()) {
+        // не хватило места: возвращаем старые данные, чтобы не потерять их молча
+        this.state = prev;
+        this.lastSaveOk = prevOk;
+        throw new Error('Не хватило места в памяти браузера — бэкап не загружен, старые записи остались на месте');
+      }
+      this.clearCorrupt();
       return this.count();
     },
 
@@ -2794,13 +2827,18 @@ html.big-font body { zoom: 1.13; }
     const panicDays = entries.filter(e => e.panic).length;
 
     // самая длинная серия дней подряд с настроением ≤ 4
-    let streak = 0, lowMoodStreak = 0;
+    // (серия прерывается днём без оценки настроения и пропущенным днём)
+    let streak = 0, streakRun = [], lowMoodStreak = 0, lowMoodStreakDates = [];
     for (const e of filled) {
       if (isNum(e.mood) && e.mood <= 4) {
+        const prevDate = streakRun.length ? streakRun[streakRun.length - 1] : null;
+        if (prevDate && Math.abs(U.daysBetween(prevDate, e.date)) !== 1) { streak = 0; streakRun = []; }
         streak++;
-        if (streak > lowMoodStreak) lowMoodStreak = streak;
-      } else if (isNum(e.mood) && e.mood > 4) {
+        streakRun.push(e.date);
+        if (streak > lowMoodStreak) { lowMoodStreak = streak; lowMoodStreakDates = streakRun.slice(); }
+      } else {
         streak = 0;
+        streakRun = [];
       }
     }
 
@@ -3005,6 +3043,7 @@ html.big-font body { zoom: 1.13; }
       psychoticDays,
       psychotic: psychoticList,
       lowMoodStreak,
+      lowMoodStreakDates,
       dreams: countDreams(entries),
       meds,
       sideEffects,
@@ -3169,13 +3208,7 @@ html.big-font body { zoom: 1.13; }
     }
 
     if (a.lowMoodStreak >= 3) {
-      const streakDates = [];
-      let run = [];
-      for (const e of a.filled) {
-        if (isNum(e.mood) && e.mood <= 4) run.push(e.date);
-        else { if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run); run = []; }
-      }
-      if (run.length > streakDates.length) streakDates.splice(0, streakDates.length, ...run);
+      const streakDates = a.lowMoodStreakDates || [];
       add('Было ' + a.lowMoodStreak + ' ' + U.plural(a.lowMoodStreak, 'день', 'дня', 'дней') +
         ' подряд с настроением 4/10 или ниже' +
         (streakDates.length ? ' (' + dayList(streakDates, 5) + ')' : '') + ' — это стоит показать врачу.', streakDates);
@@ -3952,6 +3985,7 @@ html.big-font body { zoom: 1.13; }
   /* ---------- рендер ---------- */
 
   function render(container, date, signal) {
+    flushPendingSave();
     const e = S().entry(date);
     const isToday = date === U.todayISO();
     const prev = U.addDays(date, -1);
@@ -3980,6 +4014,14 @@ html.big-font body { zoom: 1.13; }
       : '';
 
     const html = '' +
+      (isToday && S().loadCorrupt
+        ? '<div class="card alert-card corrupt-card" data-corrupt-card>' +
+          '<div class="card-head"><span class="card-title">Не удалось прочитать записи</span></div>' +
+          '<div class="card-body"><p>Сохранённые на телефоне данные повреждены и не открылись. ' +
+          'Исходный текст мы не удаляли. Загрузи бэкап в настройках или начни с чистого листа.</p>' +
+          '<button type="button" class="btn primary" data-goto="#/settings">Загрузить бэкап</button> ' +
+          '<button type="button" class="btn" data-clear-corrupt>Начать заново</button></div></div>'
+        : '') +
       (showIntro
         ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
           '<div class="card-body"><ul class="intro-list">' +
@@ -4251,7 +4293,32 @@ html.big-font body { zoom: 1.13; }
 
   /* ---------- сохранение ---------- */
 
+  // Ввод текста и движение ползунка не пишут в localStorage на каждый символ:
+  // сначала короткая пауза, а если уйти со страницы — сбрасываем сразу.
+  const SAVE_DELAY = 400;
+  let pendingSave = null;
+
+  function flushPendingSave() {
+    if (!pendingSave) return;
+    const p = pendingSave;
+    clearTimeout(p.timer);
+    pendingSave = null;
+    p.run();
+  }
+
+  function scheduleSave(container, date) {
+    if (pendingSave) clearTimeout(pendingSave.timer);
+    const run = () => {
+      if (pendingSave && pendingSave.run === run) pendingSave = null;
+      save(container, date);
+    };
+    pendingSave = { timer: setTimeout(run, SAVE_DELAY), run };
+    const st = container.querySelector('[data-savestate]');
+    if (st && st.textContent !== 'Сохранение…') st.textContent = 'Сохранение…';
+  }
+
   function save(container, date) {
+    if (pendingSave) { clearTimeout(pendingSave.timer); pendingSave = null; }
     const e = collect(container, date);
     const hasAny = D.analyze.hasContent(e) ||
       (e.good && e.good.length) || (e.questions && e.questions.length) ||
@@ -4300,7 +4367,7 @@ html.big-font body { zoom: 1.13; }
         if (wrap) wrap.hidden = !el.checked;
       }
       updatePreviews(container, date);
-      save(container, date);
+      scheduleSave(container, date);
     };
 
     const opts = { signal };
@@ -4324,6 +4391,16 @@ html.big-font body { zoom: 1.13; }
         S().save();
         const card = introDone.closest('.intro-card');
         if (card) card.remove();
+        return;
+      }
+
+      // «Начать заново» после повреждения данных
+      const clearCorruptBtn = ev.target.closest('[data-clear-corrupt]');
+      if (clearCorruptBtn) {
+        S().clearCorrupt(true);
+        const c = clearCorruptBtn.closest('[data-corrupt-card]');
+        if (c) c.remove();
+        D.toast('Можно начинать заново');
         return;
       }
 
@@ -4644,8 +4721,14 @@ html.big-font body { zoom: 1.13; }
     }, opts);
   }
 
+  // не теряем последние введённые символы при уходе со страницы / сворачивании
+  window.addEventListener('pagehide', flushPendingSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendingSave();
+  });
+
   D.views = D.views || {};
-  D.views.entry = { render, save, collect };
+  D.views.entry = { render, save, collect, flushPendingSave };
 })();
 
 </script>
@@ -5162,30 +5245,40 @@ html.big-font body { zoom: 1.13; }
     return cp[key] || '';
   }
 
+  function choiceRows(cp) {
+    const rows = [];
+    for (const [key, label] of CHOICE_LABELS) {
+      const val = choicePointValue(cp, key);
+      if (val) rows.push({ label, val });
+    }
+    return rows;
+  }
+
   function choicePointsHtml(list) {
     return (list || []).map(cp => {
-      const rows = [];
-      for (const [key, label] of CHOICE_LABELS) {
-        const val = choicePointValue(cp, key);
-        if (!val) continue;
-        rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>');
-      }
+      const rows = choiceRows(cp).map(r =>
+        '<div class="triad-rep-row"><span class="triad-rep-label">' + r.label + ':</span> ' + U.esc(r.val) + '</div>');
       if (!rows.length) return '';
       return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(cp.date) + '</div>' + rows.join('') + '</div>';
     }).filter(Boolean).join('');
   }
 
+  function visitRows(v) {
+    const rows = [];
+    if (v.doctor) rows.push({ label: 'Врач', val: v.doctor });
+    if (v.changes) rows.push({ label: 'Изменили', val: v.changes });
+    if (v.said) rows.push({ label: 'Сказал', val: v.said });
+    if (v.next) rows.push({ label: 'Дальше', val: v.next });
+    return rows;
+  }
+
   function visitsHtml(list) {
     return '<div class="visit-rep-list">' + (list || []).map(v => {
-      const rows = [];
-      if (v.doctor) rows.push(['Врач', v.doctor]);
-      if (v.changes) rows.push(['Изменили', v.changes]);
-      if (v.said) rows.push(['Сказал', v.said]);
-      if (v.next) rows.push(['Дальше', v.next]);
+      const rows = visitRows(v);
       if (!rows.length) return '';
       return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(v.date) + '</div>' +
-        rows.map(([label, val]) => '<div class="triad-rep-row"><span class="triad-rep-label">' +
-          label + ':</span> ' + U.esc(val) + '</div>').join('') + '</div>';
+        rows.map(r => '<div class="triad-rep-row"><span class="triad-rep-label">' +
+          r.label + ':</span> ' + U.esc(r.val) + '</div>').join('') + '</div>';
     }).filter(Boolean).join('') + '</div>';
   }
 
@@ -5245,13 +5338,13 @@ html.big-font body { zoom: 1.13; }
     }
   }
 
-  /** План на трудный момент для полного отчёта. */
-  function planReportHtml(plan) {
-    if (!plan || !(D.data && D.data.planHasContent && D.data.planHasContent(plan))) return '';
+  /** План на трудный момент: одни и те же строки для HTML-отчёта и текста. */
+  function planRows(plan) {
+    if (!plan || !(D.data && D.data.planHasContent && D.data.planHasContent(plan))) return [];
     const rows = [];
     const add = (label, val) => {
       const s = String(val || '').trim();
-      if (s) rows.push([label, s]);
+      if (s) rows.push({ label, val: s });
     };
     add('Ранние признаки', plan.signs);
     add('Что помогает', plan.helps);
@@ -5262,21 +5355,31 @@ html.big-font body { zoom: 1.13; }
       const list = plan.contacts.map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
       if (list.length) add('Кому позвонить', list.join('; '));
     }
-    if (!rows.length) return '';
-    return rows.map(([label, val]) =>
-      '<div class="triad-rep-row"><span class="triad-rep-label">' + label + ':</span> ' + U.esc(val) + '</div>').join('');
+    return rows;
+  }
+
+  /** План на трудный момент для полного отчёта. */
+  function planReportHtml(plan) {
+    return planRows(plan).map(r =>
+      '<div class="triad-rep-row"><span class="triad-rep-label">' + r.label + ':</span> ' + U.esc(r.val) + '</div>').join('');
+  }
+
+  function triadRows(t) {
+    const rows = [];
+    for (const mode of ['cbt', 'act']) {
+      for (const [key, label] of TRIAD_LABELS[mode]) {
+        const val = t[mode] && t[mode][key];
+        if (val) rows.push({ prefix: mode === 'cbt' ? 'КПТ' : 'АСТ', label, val });
+      }
+    }
+    return rows;
   }
 
   function triadsHtml(list) {
     return list.map(t => {
-      const rows = [];
-      for (const mode of ['cbt', 'act']) {
-        for (const [key, label] of TRIAD_LABELS[mode]) {
-          const val = t[mode] && t[mode][key];
-          if (val) rows.push('<div class="triad-rep-row"><span class="triad-rep-label">' +
-            (mode === 'cbt' ? 'КПТ' : 'АСТ') + ' · ' + label + ':</span> ' + U.esc(val) + '</div>');
-        }
-      }
+      const rows = triadRows(t).map(r =>
+        '<div class="triad-rep-row"><span class="triad-rep-label">' +
+        r.prefix + ' · ' + r.label + ':</span> ' + U.esc(r.val) + '</div>');
       if (!rows.length) return '';
       return '<div class="triad-rep"><div class="triad-rep-date">' + U.fmtDate(t.date) + '</div>' + rows.join('') + '</div>';
     }).filter(Boolean).join('');
@@ -5821,10 +5924,13 @@ html.big-font body { zoom: 1.13; }
     if (a.visits && a.visits.length) {
       L.push('ПРИЁМЫ У ВРАЧА:');
       for (const v of a.visits) {
+        const rows = visitRows(v);
+        if (!rows.length) continue;
         L.push('— ' + U.fmtDate(v.date) + (v.doctor ? ', врач: ' + v.doctor : ''));
-        if (v.changes) L.push('  изменили: ' + v.changes);
-        if (v.said) L.push('  сказал: ' + v.said);
-        if (v.next) L.push('  дальше: ' + v.next);
+        for (const r of rows) {
+          if (r.label === 'Врач') continue;
+          L.push('  ' + r.label.toLowerCase() + ': ' + r.val);
+        }
       }
       L.push('');
     }
@@ -5853,34 +5959,17 @@ html.big-font body { zoom: 1.13; }
       }
       L.push('');
     }
-    const planText = getPlan();
-    if (planText && D.data && D.data.planHasContent && D.data.planHasContent(planText)) {
+    const pRows = planRows(getPlan());
+    if (pRows.length) {
       L.push('ПЛАН НА ТРУДНЫЙ МОМЕНТ:');
-      const pRows = [
-        ['Ранние признаки', planText.signs],
-        ['Что помогает', planText.helps],
-        ['Что не помогает', planText.notHelps],
-        ['Убрать подальше', planText.remove]
-      ];
-      for (const [label, val] of pRows) {
-        const s2 = String(val || '').trim();
-        if (s2) L.push('— ' + label + ': ' + s2);
-      }
-      if (planText.phrases && planText.phrases.length) L.push('— Мои фразы: ' + planText.phrases.join(' · '));
-      const contacts = (planText.contacts || []).map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
-      if (contacts.length) L.push('— Кому позвонить: ' + contacts.join('; '));
+      for (const r of pRows) L.push('— ' + r.label + ': ' + r.val);
       L.push('');
     }
     if (a.triads && a.triads.length) {
       L.push('ТРИАДА (КПТ / АСТ):');
       for (const t of a.triads) {
         L.push('— ' + U.fmtDate(t.date));
-        for (const mode of ['cbt', 'act']) {
-          for (const [key, label] of TRIAD_LABELS[mode]) {
-            const val = t[mode] && t[mode][key];
-            if (val) L.push('  ' + (mode === 'cbt' ? 'КПТ' : 'АСТ') + ' · ' + label + ': ' + val);
-          }
-        }
+        for (const r of triadRows(t)) L.push('  ' + r.prefix + ' · ' + r.label + ': ' + r.val);
       }
       L.push('');
     }
@@ -5893,10 +5982,7 @@ html.big-font body { zoom: 1.13; }
       L.push('ТОЧКА ВЫБОРА (ОТ / К):');
       for (const cp of a.choicePoints) {
         L.push('— ' + U.fmtDate(cp.date));
-        for (const [key, label] of CHOICE_LABELS) {
-          const val = choicePointValue(cp, key);
-          if (val) L.push('  ' + label + ': ' + val);
-        }
+        for (const r of choiceRows(cp)) L.push('  ' + r.label + ': ' + r.val);
       }
       L.push('');
     }
@@ -7469,13 +7555,16 @@ html.big-font body { zoom: 1.13; }
       const r = t.getAttribute('data-route');
       const active = r === name || (name === 'entry' && r === 'today');
       t.classList.toggle('is-active', active);
-      t.setAttribute('aria-current', active ? 'page' : 'false');
+      if (active) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
     });
   }
 
   let renderAC = null;
 
   function render() {
+    // если на «Сегодня» осталось отложенное сохранение — записываем его до смены экрана
+    if (D.views && D.views.entry && D.views.entry.flushPendingSave) D.views.entry.flushPendingSave();
     // снимаем обработчики предыдущего экрана, чтобы они не накапливались
     if (renderAC) renderAC.abort();
     renderAC = new AbortController();
@@ -7486,6 +7575,12 @@ html.big-font body { zoom: 1.13; }
 
     // «сырые» и несуществующие даты (2026-02-31, 0000-00-00…) не открываем
     if (name === 'entry' && !U.isISODate(r.params[0] || '')) {
+      location.replace('#/today');
+      return;
+    }
+    // будущие дни заполнять не нужно: анализ их всё равно не учитывает
+    if (name === 'entry' && r.params[0] > U.todayISO()) {
+      D.toast('Будущие дни заполнять не нужно — открыт сегодняшний');
       location.replace('#/today');
       return;
     }
@@ -7513,7 +7608,17 @@ html.big-font body { zoom: 1.13; }
     }
 
     setActiveTab(name);
-    map[name]();
+    try {
+      map[name]();
+    } catch (err) {
+      // любой сбой экрана не должен оставлять пустой белый экран
+      console.error('Ошибка экрана «' + name + '»', err);
+      view.innerHTML = '<div class="empty"><div class="empty-ico">⚠️</div>' +
+        '<h2>Что-то пошло не так</h2>' +
+        '<p>Экран не смог открыться. Записи на телефоне целы — попробуй вернуться на «Сегодня» или загрузить бэкап в настройках.</p>' +
+        '<button type="button" class="btn primary" data-goto="#/today">На Сегодня</button> ' +
+        '<button type="button" class="btn" data-goto="#/settings">Настройки</button></div>';
+    }
     window.scrollTo(0, 0);
     document.title = ({
       today: 'Сегодня', entry: 'Запись дня', history: 'История',
