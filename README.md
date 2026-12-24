@@ -69,17 +69,18 @@
 
 ## Как обновить сайт (GitHub Pages)
 
+Публикация идёт через git (репозиторий склонирован в `../mood-diary-repo`, вход в GitHub выполнен через `gh auth login`).
+
 1. Внести правки в исходники в папке `mood-diary/`.
 2. Поднять версию кэша в `mood-diary/sw.js` (`CACHE = 'mooddiary-v25'` → `v26` и т.д.), чтобы телефон подтянул обновление.
-3. Пересобрать папку деплоя:
+3. Запустить одну команду:
    ```bash
-   cd mood-diary
-   node tools/build-deploy.mjs
+   mood-diary/tools/deploy.sh "v26: короткое описание"
    ```
-   Появится/обновится `../mood-diary-deploy` с `index.html` (CSS и JS встроены внутрь) и копиями `css/`, `js/`, `icons/`, `manifest.webmanifest`, `sw.js`.
-4. Обновить `mood-diary-github` (копия деплоя + пустой файл `.nojekyll`; можно положить туда и этот `README.md`).
-5. В репозитории на GitHub: **Add file → Upload files** → перетащить содержимое `mood-diary-github` → **Commit changes** (GitHub заменит совпадающие файлы). Минимум для обновления интерфейса — `index.html` + `sw.js` (+ `js/triad.js` для полной папки), но надёжнее загрузить всю папку: `index.html`, `sw.js`, `js/`, `css/`, `icons/`, `manifest.webmanifest`.
-6. Подождать 1–2 минуты, проверить `https://yamilke.github.io/mood-diary-BDP/`. На iPhone полностью закрыть приложение и открыть заново (иногда дважды) — кэш обновится.
+   Скрипт проверит синтаксис и тесты, пересоберёт `mood-diary-deploy`, скопирует сборку в `mood-diary-repo` и сделает коммит + `git push origin main`.
+4. Подождать 1–2 минуты, проверить `https://yamilke.github.io/mood-diary-BDP/`. На iPhone полностью закрыть приложение и открыть заново (иногда дважды) — кэш обновится.
+
+Вручную то же самое: `node mood-diary/tools/build-deploy.mjs`, скопировать содержимое `mood-diary-deploy` + `README.md` + `.nojekyll` в `mood-diary-repo`, затем `git add -A && git commit -m "…" && git push origin main`.
 
 Важно: не меняй название репозитория и не создавай новый сайт без нужды — записи на телефоне привязаны к адресу. Если адрес всё же меняется, сначала сделай бэкап в старом приложении и загрузи его в новом.
 
@@ -132,6 +133,7 @@ mood-diary/
   icons/                — иконки (svg, 192, 512, maskable-512, apple-touch)
   tests/algorithm-test.mjs — проверки алгоритма
   tools/build-deploy.mjs   — сборка mood-diary-deploy с инлайн index.html
+  tools/deploy.sh          — проверка, сборка, коммит и push в GitHub Pages
   README.md             — этот файл
   ALGORITHM-REVIEW.md   — как отдать алгоритм другому ИИ на проверку
 ```
