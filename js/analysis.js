@@ -103,28 +103,67 @@
     };
   }
 
-  /** Сводка по выбранным заголовкам чипов: сколько дней встречался каждый и какие пояснения к нему писали. */
-  function summarizeTags(entries, getter, hiddenList, noteGetter) {
+  /* ---------- настроение: темы, направления и пояснения к ним ---------- */
+
+  const MOOD_DIRS = ['better', 'worse', 'mixed'];
+
+  /** Пояснение и направление влияния конкретной темы за день (v25). */
+  function moodEffectOf(e, label) {
+    const fx = e && e.moodEffects && typeof e.moodEffects === 'object' && !Array.isArray(e.moodEffects) ? e.moodEffects : null;
+    if (!fx) return null;
+    const key = norm(label).trim();
+    for (const k of Object.keys(fx)) {
+      if (norm(k).trim() !== key) continue;
+      const v = fx[k];
+      if (!v || typeof v !== 'object') continue;
+      const dir = MOOD_DIRS.includes(v.dir) ? v.dir : '';
+      const text = String(v.text || '').trim();
+      if (dir || text) return { dir, text };
+    }
+    return null;
+  }
+
+  /** Есть ли в записи новые пояснения к темам настроения (иначе — старая запись). */
+  function hasMoodEffects(e) {
+    const fx = e && e.moodEffects;
+    if (!fx || typeof fx !== 'object' || Array.isArray(fx)) return false;
+    for (const k of Object.keys(fx)) {
+      const v = fx[k];
+      if (!v || typeof v !== 'object') continue;
+      if (MOOD_DIRS.includes(v.dir) || String(v.text || '').trim()) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Сводка по темам настроения: сколько дней встречалась тема, как она влияла
+   * (счётчики направлений) и какие пояснения к ней писали.
+   * Старые записи без moodEffects: общий текст moodWhy привязывается к темам, как раньше.
+   */
+  function summarizeMoodTags(entries, hiddenList) {
     const hidden = new Set(Array.isArray(hiddenList) ? hiddenList.map(x => norm(x).trim()).filter(Boolean) : []);
     const map = new Map();
     for (const e of entries) {
       const seen = new Set();
-      for (const raw of (getter(e) || [])) {
+      const fxUsed = hasMoodEffects(e);
+      for (const raw of (e.moodTags || [])) {
         const label = String(raw || '').trim();
-        if (!label) continue;
         const key = norm(label).trim();
-        if (!key || hidden.has(key)) continue;
-        if (!map.has(key)) map.set(key, { label, days: 0, dates: [], notes: [] });
+        if (!key || hidden.has(key) || seen.has(key)) continue;
+        seen.add(key);
+        if (!map.has(key)) map.set(key, { label, days: 0, dates: [], notes: [], dirs: { better: 0, worse: 0, mixed: 0 } });
         const rec = map.get(key);
-        if (!seen.has(key)) {
-          rec.days++;
-          rec.dates.push(e.date);
-          seen.add(key);
-          if (noteGetter) {
-            const note = String(noteGetter(e) || '').trim();
-            if (note && !rec.notes.some(n => norm(n) === norm(note))) rec.notes.push(note);
-          }
+        rec.days++;
+        rec.dates.push(e.date);
+        const fx = moodEffectOf(e, label);
+        let note = '';
+        if (fx) {
+          note = fx.text;
+          if (fx.dir) rec.dirs[fx.dir]++;
+        } else if (!fxUsed) {
+          note = String(e.moodWhy || '').trim();
         }
+        if (note && !rec.notes.some(n => norm(n) === norm(note))) rec.notes.push(note);
       }
     }
     return Array.from(map.values()).sort((x, y) => y.days - x.days || x.label.localeCompare(y.label));
@@ -365,8 +404,14 @@
     const compDetails = e.complaintDetails && typeof e.complaintDetails === 'object' && !Array.isArray(e.complaintDetails)
       ? Object.keys(e.complaintDetails).map(k => [k, e.complaintDetails[k]].filter(Boolean).join(' ')).join('\n')
       : '';
+    const moodFx = e.moodEffects && typeof e.moodEffects === 'object' && !Array.isArray(e.moodEffects)
+      ? Object.keys(e.moodEffects).map(k => {
+          const v = e.moodEffects[k] || {};
+          return [k, v.text].filter(Boolean).join(' ');
+        }).join('\n')
+      : '';
     return [e.moodWhy, e.anxietyWhy, e.anxietyThoughts, e.anxietyHelp, e.panicNote, e.psychoticNote, e.diary,
-      entryComplaints(e).join(' '), compDetails, symDetails]
+      entryComplaints(e).join(' '), compDetails, symDetails, moodFx]
       .filter(Boolean).join('\n');
   }
 
@@ -374,6 +419,7 @@
     if (!e) return false;
     if (isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability)) return true;
     if ((e.moodTags || []).some(Boolean)) return true;
+    if (hasMoodEffects(e)) return true;
     if (entryComplaints(e).length) return true;
     const cd = e.complaintDetails;
     if (cd && typeof cd === 'object' && !Array.isArray(cd)) {
@@ -800,14 +846,14 @@
     const complaints = complaintSummary.list;
     const complaintNotes = complaintSummary.freeNotes;
     const tags = {
-      mood: summarizeTags(entries, e => e.moodTags, hiddenTags.moodTags, e => e.moodWhy)
+      mood: summarizeMoodTags(entries, hiddenTags.moodTags)
     };
-    // свободные пояснения о настроении в дни без выбранных тем
+    // общие пояснения за день: без тем или когда влияние уже расписано по темам
     const moodNotes = [];
     for (const e of entries) {
       const hasTags = (e.moodTags || []).some(x => String(x || '').trim());
       const note = String(e.moodWhy || '').trim();
-      if (!hasTags && note) moodNotes.push({ date: e.date, text: note });
+      if (note && (!hasTags || hasMoodEffects(e))) moodNotes.push({ date: e.date, text: note });
     }
 
     const psychoticList = [];
@@ -1123,9 +1169,11 @@
         const onMood = U.avg(on.map(e => e.mood));
         const offMood = U.avg(off.map(e => e.mood));
         if (onMood != null && offMood != null && Math.abs(onMood - offMood) >= 0.8) {
+          const dirInfo = U.moodDirSummary(t.dirs);
+          const dirPart = dirInfo ? '; ' + dirInfo : '';
           const quote = t.notes && t.notes.length ? '; например: «' + snip(t.notes[0], 55) + '»' : '';
           add('В дни с темой «' + t.label + '» настроение в среднем ' + U.num(onMood) + '/10, без неё — ' +
-            U.num(offMood) + '/10 (дни с темой: ' + dayList(on.map(e => e.date), 4) + quote + '). Это не доказывает причину — обсуди с врачом.',
+            U.num(offMood) + '/10 (дни с темой: ' + dayList(on.map(e => e.date), 4) + dirPart + quote + '). Это не доказывает причину — обсуди с врачом.',
             on.map(e => e.date));
         }
       }
@@ -1395,6 +1443,12 @@
         if (t.length >= 4) tagStems.add(stem(t));
       }));
     });
+    // свои варианты из записей (в «Жалобах» они больше не запоминаются в списке чипов)
+    for (const e of entries) {
+      [e.moodTags, entryComplaints(e)].forEach(list => (list || []).forEach(x => tokenize(x).forEach(t => {
+        if (t.length >= 4) tagStems.add(stem(t));
+      })));
+    }
 
     const map = new Map(); // stem -> { forms: Map, dates: Set }
     for (const e of entries) {

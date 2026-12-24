@@ -97,16 +97,21 @@
   }
 
   /** Темы с пояснениями (жалобы или настроение) + свободные записи без темы. */
-  function taggedNotesHtml(list, freeNotes) {
-    const rows = (list || []).map(c =>
-      '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">' + U.esc(c.label) + '</span>' +
-      '<span class="learn-meta">' + c.days + ' ' + U.plural(c.days, 'день', 'дня', 'дней') + '</span></div>' +
-      (c.notes && c.notes.length
-        ? '<ul class="complaint-notes">' + c.notes.map(n => '<li>' + U.esc(n) + '</li>').join('') + '</ul>'
-        : '') +
-      '</div>').join('');
+  function taggedNotesHtml(list, freeNotes, opts) {
+    opts = opts || {};
+    const rows = (list || []).map(c => {
+      const dirText = opts.dirs ? U.moodDirSummary(c.dirs) : '';
+      return '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">' + U.esc(c.label) +
+        (dirText ? ' <span class="mood-dir-badge">' + U.esc(dirText) + '</span>' : '') + '</span>' +
+        '<span class="learn-meta">' + c.days + ' ' + U.plural(c.days, 'день', 'дня', 'дней') + '</span></div>' +
+        (c.notes && c.notes.length
+          ? '<ul class="complaint-notes">' + c.notes.map(n => '<li>' + U.esc(n) + '</li>').join('') + '</ul>'
+          : '') +
+        '</div>';
+    }).join('');
     const free = (freeNotes && freeNotes.length)
-      ? '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">Без темы</span></div>' +
+      ? '<div class="complaint-item"><div class="complaint-head"><span class="complaint-label">' +
+        U.esc(opts.freeTitle || 'Без темы') + '</span></div>' +
         '<ul class="complaint-notes">' + freeNotes.map(n =>
           '<li><span class="good-date">' + U.fmtDateShort(n.date) + '</span> ' + U.esc(n.text) + '</li>').join('') + '</ul></div>'
       : '';
@@ -116,6 +121,10 @@
 
   function complaintsHtml(list, freeNotes) {
     return taggedNotesHtml(list, freeNotes);
+  }
+
+  function moodTagsHtml(list, freeNotes) {
+    return taggedNotesHtml(list, freeNotes, { dirs: true, freeTitle: 'Общее за день' });
   }
 
   function psychoticMeta(p) {
@@ -425,8 +434,8 @@
     if (moodTagsList.length || moodNotesList.length) {
       html += '<details class="card"><summary><span class="card-title">Настроение: что влияло</span>' +
         '<span class="card-preview">' + (moodTagsList.length + moodNotesList.length) + '</span></summary>' +
-        '<div class="card-body">' + taggedNotesHtml(moodTagsList, moodNotesList) +
-        '<p class="hint">Темы и твои пояснения из записей дня; число — сколько дней встречалась тема.</p></div></details>';
+        '<div class="card-body">' + moodTagsHtml(moodTagsList, moodNotesList) +
+        '<p class="hint">Темы и твои пояснения из записей дня; число — сколько дней встречалась тема. «Чаще ухудшало» — как ты сам(а) отмечал(а) влияние темы на настроение.</p></div></details>';
     }
 
     if (a.goodMoments.length) {
@@ -637,7 +646,7 @@
     if (a.dreams.remembered) sleepBits.push('сны помнит ' + a.dreams.remembered + ' ' + U.plural(a.dreams.remembered, 'раз', 'раза', 'раз'));
     if (a.dreams.nightmares) sleepBits.push('тревожных снов ' + a.dreams.nightmares);
 
-    const moodDetails = taggedNotesHtml((a.tags && a.tags.mood) || [], a.moodNotes || []);
+    const moodDetails = moodTagsHtml((a.tags && a.tags.mood) || [], a.moodNotes || []);
     if (a.mood.n || moodDetails) {
       html += '<div class="rep-block"><h2>Настроение</h2>' +
         (a.mood.n
@@ -768,9 +777,11 @@
     if ((a.tags && a.tags.mood.length) || (a.moodNotes && a.moodNotes.length)) {
       L.push('ЧТО ВЛИЯЛО НА НАСТРОЕНИЕ:');
       for (const t of (a.tags ? a.tags.mood : [])) {
-        L.push('— ' + t.label + ' (' + t.days + ' дн.)' + (t.notes && t.notes.length ? ': ' + t.notes.join('; ') : ''));
+        const dir = U.moodDirSummary(t.dirs);
+        L.push('— ' + t.label + ' (' + t.days + ' дн.)' + (dir ? ' — ' + dir : '') +
+          (t.notes && t.notes.length ? ': ' + t.notes.join('; ') : ''));
       }
-      for (const n of (a.moodNotes || [])) L.push('— ' + U.fmtDateShort(n.date) + ' (без темы): ' + n.text);
+      for (const n of (a.moodNotes || [])) L.push('— ' + U.fmtDateShort(n.date) + ' (общее за день): ' + n.text);
       L.push('');
     }
     L.push('Сон: ' + (a.sleep.avg != null ? 'в среднем ' + U.num(a.sleep.avg) + ' ч' : '—') +

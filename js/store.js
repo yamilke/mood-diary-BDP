@@ -18,6 +18,8 @@
   const anxietyBody = ['сердцебиение', 'нехватка воздуха', 'дрожь', 'потливость', 'головокружение',
     'тошнота', 'напряжение в теле', 'давление в голове', 'онемение', 'ком в горле', 'холодные руки'];
 
+  const MOOD_DIR_KEYS = ['better', 'worse', 'mixed'];
+
   const appetites = ['нет аппетита', 'меньше обычного', 'как обычно', 'больше обычного', 'переедание'];
   const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
   const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
@@ -584,6 +586,7 @@
       mood: null,
       moodWhy: '',
       moodTags: [],
+      moodEffects: {},     // { 'сон': { dir: 'better'|'worse'|'mixed', text: 'поспал 4 часа' } }
       anxiety: null,
       anxietyWhy: '',
       anxietyThoughts: '', // мягкий вопрос: какие мысли приходят в голову
@@ -627,6 +630,18 @@
       if (dur) out.sleep.hours = dur.hours;
     }
     out.moodTags = Array.isArray(e.moodTags) ? e.moodTags.slice() : [];
+    // как каждая выбранная тема повлияла на настроение (v25)
+    out.moodEffects = {};
+    if (e.moodEffects && typeof e.moodEffects === 'object' && !Array.isArray(e.moodEffects)) {
+      for (const key of Object.keys(e.moodEffects)) {
+        const val = e.moodEffects[key];
+        if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+        const k = key.trim();
+        const dir = typeof val.dir === 'string' && MOOD_DIR_KEYS.includes(val.dir) ? val.dir : '';
+        const text = val.text == null ? '' : String(val.text).trim();
+        if (k && (dir || text)) out.moodEffects[k] = { dir, text };
+      }
+    }
     // единый список жалоб: новые complaints + старые группы (причины, тело, проявления)
     const complaintSeen = new Set();
     out.complaints = [];
@@ -882,6 +897,13 @@
           const detail = e.complaintDetails && e.complaintDetails[c] ? clean(e.complaintDetails[c]) : '';
           return detail ? c + ': ' + detail : c;
         }).join('; ');
+        const moodTagsCell = (e.moodTags || []).map(t => {
+          const fx = e.moodEffects && e.moodEffects[t];
+          if (!fx) return t;
+          const dir = fx.dir && U.MOOD_DIR_LABELS[fx.dir] ? ' (' + U.MOOD_DIR_LABELS[fx.dir] + ')' : '';
+          const text = fx.text ? (dir ? ': ' : ' — ') + fx.text : '';
+          return t + dir + text;
+        }).join('; ');
         rows.push([
           d,
           numCell(e.mood),
@@ -897,7 +919,7 @@
           e.panic ? 'да' : '',
           meds,
           complaints,
-          (e.moodTags || []).join(', '),
+          moodTagsCell,
           (e.good || []).join('; '),
           e.diary,
           (e.questions || []).join('; ')

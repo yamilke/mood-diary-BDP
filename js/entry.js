@@ -156,9 +156,58 @@
     host.innerHTML = complaintNotesHtml(selected || [], old);
   }
 
+  /* ---------- настроение: как каждая тема повлияла (v25) ---------- */
+
+  function moodEffectsFromDom(container) {
+    const map = {};
+    container.querySelectorAll('[data-mood-effect]').forEach(row => {
+      const label = row.getAttribute('data-mood-effect');
+      const onBtn = row.querySelector('[data-mood-dir].is-on');
+      const dir = onBtn ? onBtn.getAttribute('data-mood-dir') : '';
+      const inp = row.querySelector('[data-mood-text]');
+      const text = inp ? inp.value.trim() : '';
+      if (label && (dir || text)) map[label] = { dir, text };
+    });
+    return map;
+  }
+
+  function moodEffectsHtml(labels, effects) {
+    if (!labels || !labels.length) return '';
+    const fx = effects && typeof effects === 'object' ? effects : {};
+    const rows = labels.map(label => {
+      const item = fx[label] || {};
+      const dir = item.dir || '';
+      const dirs = [
+        ['better', 'улучшило'],
+        ['worse', 'ухудшило'],
+        ['mixed', 'по-разному']
+      ].map(([value, text]) =>
+        '<button type="button" class="chip mood-dir' + (dir === value ? ' is-on' : '') +
+        '" data-mood-dir="' + value + '" aria-pressed="' + (dir === value ? 'true' : 'false') + '">' + text + '</button>'
+      ).join('');
+      return '<div class="mood-effect" data-mood-effect="' + U.esc(label) + '">' +
+        '<div class="mood-effect-head"><span class="mood-effect-label">' + U.esc(label) + '</span>' +
+        '<div class="mood-dirs">' + dirs + '</div></div>' +
+        '<input class="inp" data-mood-text placeholder="Как именно? Например: поспал 4 часа" value="' + U.esc(item.text || '') + '">' +
+        '</div>';
+    }).join('');
+    return '<div class="mood-effects-box">' +
+      '<div class="q">Как это повлияло на настроение?</div>' +
+      '<p class="hint">Отметь одно из трёх и при желании коротко допиши — это попадёт в «Анализ» и отчёт.</p>' +
+      '<div class="mood-effects">' + rows + '</div></div>';
+  }
+
+  function refreshMoodEffects(container, selected) {
+    const host = container.querySelector('[data-mood-effects]');
+    if (!host) return;
+    const old = moodEffectsFromDom(container);
+    host.innerHTML = moodEffectsHtml(selected || [], old);
+  }
+
   const TAG_GROUPS = {
-    moodTags: { defaults: () => D.data.moodTags, limit: 8, placeholder: 'Например: семья' },
-    complaints: { defaults: () => D.data.complaintTags, limit: 10, placeholder: 'Например: не хватает денег' }
+    // свои темы настроения запоминаются (не больше 10), свои жалобы — только на этот день
+    moodTags: { defaults: () => D.data.moodTags, limit: 8, placeholder: 'Например: семья', maxCustom: 10 },
+    complaints: { defaults: () => D.data.complaintTags, limit: 10, placeholder: 'Например: не хватает денег', maxCustom: 0 }
   };
 
   function customTagsFor(group) {
@@ -190,36 +239,45 @@
 
   function tagOptionsWith(group, selected) {
     const meta = TAG_GROUPS[group];
-    const hidden = new Set(hiddenTagsFor(group).map(x => String(x).toLowerCase()));
+    const hidden = new Set(hiddenTagsFor(group).map(x => U.tagKey(x)));
     const out = [];
     const seen = new Set();
     const add = x => {
       const t = String(x || '').trim();
-      const key = t.toLowerCase();
+      const key = U.tagKey(t);
       if (!t || seen.has(key)) return;
       seen.add(key);
       out.push(t);
     };
-    (meta.defaults() || []).forEach(x => { if (!hidden.has(String(x).toLowerCase())) add(x); });
-    customTagsFor(group).forEach(x => { if (!hidden.has(String(x).toLowerCase())) add(x); });
+    (meta.defaults() || []).forEach(x => { if (!hidden.has(U.tagKey(x))) add(x); });
+    if (meta.maxCustom > 0) {
+      const custom = customTagsFor(group).filter(x => !hidden.has(U.tagKey(x)));
+      // запоминаем только последние свои варианты, чтобы список не рос бесконечно
+      custom.slice(-meta.maxCustom).forEach(add);
+    }
     (selected || []).forEach(add);
     return out;
   }
 
   function tagEditorHtml(group) {
+    const meta = TAG_GROUPS[group];
     const options = tagOptionsWith(group, []);
     const hidden = hiddenTagsFor(group);
     const rows = options.map(label =>
       '<div class="sym-editor-row"><span>' + U.esc(label) + '</span>' +
       '<button type="button" class="mini-btn" data-tag-remove="' + U.esc(label) + '" data-tag-group="' + group + '">убрать</button></div>'
     ).join('');
-    return '<p class="hint">Убери лишние заголовки или добавь свои — список сохранится на телефоне.</p>' +
-      '<div class="sym-editor-list">' + (rows || '<p class="hint">Список пуст — добавь свой вариант.</p>') + '</div>' +
+    const hint = meta.maxCustom > 0
+      ? 'Убери лишние заголовки или добавь свои — список сохранится на телефоне.'
+      : 'Убери лишние заголовки. Свой вариант из «+ Свой вариант» попадёт только в этот день.';
+    return '<p class="hint">' + hint + '</p>' +
+      '<div class="sym-editor-list">' + (rows || '<p class="hint">Список пуст — верни стандартные.</p>') + '</div>' +
       (hidden.length ? '<button type="button" class="mini-btn" data-tag-reset="' + group + '">Вернуть стандартные</button>' : '');
   }
 
   function chipAddHtml(group) {
     const meta = TAG_GROUPS[group];
+    const note = meta.maxCustom > 0 ? '' : '<p class="hint chip-add-hint">Только для этого дня — в общий список не добавляется.</p>';
     return '<div class="chip-add no-print">' +
       '<div class="sym-actions">' +
       '<button type="button" class="mini-btn" data-chip-add-toggle="' + group + '">+ Свой вариант</button>' +
@@ -227,7 +285,8 @@
       '</div>' +
       '<div class="chip-add-box" data-chip-add-box="' + group + '" hidden>' +
       '<div class="row-line"><input class="inp" data-chip-new="' + group + '" placeholder="' + U.esc(meta.placeholder) + '">' +
-      '<button type="button" class="btn primary" data-chip-add-save="' + group + '">Добавить</button></div></div>' +
+      '<button type="button" class="btn primary" data-chip-add-save="' + group + '">Добавить</button></div>' +
+      note + '</div>' +
       '<div class="sym-editor tag-editor" data-tag-editor="' + group + '" hidden>' + tagEditorHtml(group) + '</div>' +
       '</div>';
   }
@@ -245,6 +304,21 @@
       const host = container.querySelector('[data-complaint-notes]');
       if (host) host.innerHTML = complaintNotesHtml(selected || [], oldNotes);
     }
+    if (group === 'moodTags') refreshMoodEffects(container, selected || []);
+  }
+
+  /** Короткая строка для свёрнутой карточки «Настроение»: «сон (хуже), семья · текст». */
+  function moodPreviewOf(e, trim) {
+    const tags = (e.moodTags || []).slice(0, 2).map(t => {
+      const fx = e.moodEffects && e.moodEffects[t];
+      const d = fx && fx.dir && U.MOOD_DIR_SUMMARY[fx.dir] ? shortDir(fx.dir) : '';
+      return d ? t + ' (' + d + ')' : t;
+    }).join(', ');
+    return [tags, trim(e.moodWhy, 30)].filter(Boolean).join(' · ');
+  }
+
+  function shortDir(dir) {
+    return dir === 'better' ? 'лучше' : dir === 'worse' ? 'хуже' : dir === 'mixed' ? 'по-разному' : '';
   }
 
   /* ---------- «Как вчера» и заполненность дня ---------- */
@@ -285,7 +359,8 @@
     const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
     const checks = [
       isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability),
-      (e.moodTags || []).some(x => String(x || '').trim()) || String(e.moodWhy || '').trim() !== '',
+      (e.moodTags || []).some(x => String(x || '').trim()) || String(e.moodWhy || '').trim() !== '' ||
+        Object.keys(e.moodEffects || {}).length > 0,
       slFilled,
       String(e.diary || '').trim() !== '',
       (e.meds || []).some(m => m && ['name', 'dose', 'time'].some(k => String(m[k] || '').trim())),
@@ -335,7 +410,7 @@
     const canNext = next <= U.todayISO();
 
     const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
-    const moodPreview = [e.moodTags.slice(0, 2).join(', '), trim(e.moodWhy, 30)].filter(Boolean).join(' · ');
+    const moodPreview = moodPreviewOf(e, trim);
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
     const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : '',
       e.psychotic ? 'психотические симптомы' : ''].filter(Boolean).join(' · ');
@@ -399,9 +474,11 @@
       section('mood', 'Настроение и что повлияло', moodPreview,
         chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
         chipAddHtml('moodTags') +
+        '<div data-mood-effects>' + moodEffectsHtml(e.moodTags, e.moodEffects) + '</div>' +
+        '<div class="q">Общее за день</div>' +
         '<p class="hint guide-hint">Мягкие вопросы: что случилось? что ты почувствовал(а)? что помогло бы?</p>' +
         textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2) +
-        '<p class="hint">Этот текст появится в «Анализе» и в отчёте рядом с выбранными темами.</p>',
+        '<p class="hint">Общий текст дня: в «Анализе» и отчёте он показывается отдельно, а не под каждой темой.</p>',
         false) +
 
       section('sleep', 'Сон', sleepPreview,
@@ -537,6 +614,20 @@
       else setPath(e, group, vals);
     });
 
+    // настроение: как повлияла каждая выбранная тема (v25)
+    const selectedMood = e.moodTags || [];
+    const moodEffects = {};
+    container.querySelectorAll('[data-mood-effect]').forEach(row => {
+      const label = row.getAttribute('data-mood-effect');
+      if (!label || !selectedMood.includes(label)) return;
+      const onBtn = row.querySelector('[data-mood-dir].is-on');
+      const dir = onBtn ? onBtn.getAttribute('data-mood-dir') : '';
+      const inp = row.querySelector('[data-mood-text]');
+      const text = inp ? inp.value.trim() : '';
+      if (dir || text) moodEffects[label] = { dir, text };
+    });
+    e.moodEffects = moodEffects;
+
     // жалобы: пояснения только для выбранных тем
     const selectedComplaints = e.complaints || [];
     const details = {};
@@ -592,7 +683,7 @@
       if (el) el.textContent = text || '';
     };
     const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
-    set('mood', [e.moodTags.slice(0, 2).join(', '), trim(e.moodWhy, 30)].filter(Boolean).join(' · '));
+    set('mood', moodPreviewOf(e, trim));
     set('complaints', [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · '));
     set('sleep', e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' +
       (e.sleep.awakenings != null ? ' · ' + e.sleep.awakenings + ' проб.' : '') : '');
@@ -875,14 +966,16 @@
       if (chipAddSave) {
         const group = chipAddSave.getAttribute('data-chip-add-save');
         if (!TAG_GROUPS[group]) return;
+        const meta = TAG_GROUPS[group];
         const box = container.querySelector('[data-chip-add-box="' + group + '"]');
         const inp = box && box.querySelector('[data-chip-new]');
         const raw = inp ? inp.value.trim() : '';
         if (!raw) { if (inp) inp.focus(); return; }
-        const existing = tagOptionsWith(group, []).find(x => x.toLowerCase() === raw.toLowerCase());
+        const rawKey = U.tagKey(raw);
+        const existing = tagOptionsWith(group, []).find(x => U.tagKey(x) === rawKey);
         const selected = Array.from(container.querySelectorAll('[data-chip-group="' + group + '"] .chip.is-on')).map(c => c.getAttribute('data-val'));
         if (existing) {
-          if (!selected.some(x => x.toLowerCase() === existing.toLowerCase())) selected.push(existing);
+          if (!selected.some(x => U.tagKey(x) === rawKey)) selected.push(existing);
           if (inp) inp.value = '';
           if (box) box.hidden = true;
           refreshTagGroup(container, group, selected);
@@ -891,17 +984,43 @@
           D.toast('Уже есть в списке — отметил(а)');
           return;
         }
-        const learn = ensureTagContainers();
-        learn.hiddenTags[group] = learn.hiddenTags[group].filter(x => x.toLowerCase() !== raw.toLowerCase());
-        learn.customTags[group].push(raw);
         selected.push(raw);
-        S().save();
         if (inp) inp.value = '';
         if (box) box.hidden = true;
+        if (meta.maxCustom > 0) {
+          // свои темы настроения запоминаем, но не больше лимита
+          const learn = ensureTagContainers();
+          learn.hiddenTags[group] = learn.hiddenTags[group].filter(x => U.tagKey(x) !== rawKey);
+          learn.customTags[group] = learn.customTags[group].filter(x => U.tagKey(x) !== rawKey);
+          learn.customTags[group].push(raw);
+          if (learn.customTags[group].length > meta.maxCustom) {
+            learn.customTags[group] = learn.customTags[group].slice(-meta.maxCustom);
+          }
+          S().save();
+        }
         refreshTagGroup(container, group, selected);
         updatePreviews(container, date);
         save(container, date);
-        D.toast('Добавлено: ' + raw);
+        D.toast(meta.maxCustom > 0 ? 'Добавлено: ' + raw : 'Отмечено: ' + raw + ' (только этот день)');
+        return;
+      }
+
+      // настроение: кнопка направления «улучшило / ухудшило / по-разному»
+      const moodDir = ev.target.closest('[data-mood-dir]');
+      if (moodDir) {
+        const row = moodDir.closest('[data-mood-effect]');
+        if (!row) return;
+        const wasOn = moodDir.classList.contains('is-on');
+        row.querySelectorAll('[data-mood-dir]').forEach(b => {
+          b.classList.remove('is-on');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        if (!wasOn) {
+          moodDir.classList.add('is-on');
+          moodDir.setAttribute('aria-pressed', 'true');
+        }
+        updatePreviews(container, date);
+        save(container, date);
         return;
       }
 
@@ -920,6 +1039,10 @@
         if (group && group.getAttribute('data-chip-group') === 'complaints') {
           const labels = Array.from(group.querySelectorAll('.chip.is-on')).map(c => c.getAttribute('data-val'));
           refreshComplaintNotes(container, labels);
+        }
+        if (group && group.getAttribute('data-chip-group') === 'moodTags') {
+          const labels = Array.from(group.querySelectorAll('.chip.is-on')).map(c => c.getAttribute('data-val'));
+          refreshMoodEffects(container, labels);
         }
         updatePreviews(container, date);
         save(container, date);

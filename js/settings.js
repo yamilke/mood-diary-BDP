@@ -45,17 +45,10 @@
     complaints: 'Жалобы'
   };
 
-  function customTagsHtml(learn) {
-    const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
+  function hiddenTagsHtml(learn) {
     const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
     const rows = [];
     for (const group of ['moodTags', 'complaints']) {
-      const list = Array.isArray(ct[group]) ? ct[group] : [];
-      list.forEach((tag, i) => {
-        rows.push('<div class="learn-row"><span class="learn-text">' + U.esc(tag) +
-          ' <span class="learn-meta">' + U.esc(TAG_GROUP_LABELS[group]) + '</span></span>' +
-          '<button type="button" class="mini-btn" data-del-custom-tag="' + group + ':' + i + '">удалить</button></div>');
-      });
       const hidden = Array.isArray(ht[group]) ? ht[group] : [];
       hidden.forEach((tag, i) => {
         rows.push('<div class="learn-row"><span class="learn-text">' + U.esc(tag) +
@@ -64,7 +57,7 @@
       });
     }
     if (!rows.length) {
-      return '<p class="hint" data-taglearn-empty>Своих и скрытых вариантов пока нет. Их можно менять в записи дня — кнопками «+ Свой вариант» и «Настроить» в блоках «Настроение и что повлияло» и «Жалобы».</p>';
+      return '<p class="hint" data-taglearn-empty>Скрытых заголовков нет. Убрать или вернуть заголовки можно в записи дня кнопкой «Настроить» в блоках «Настроение и что повлияло» и «Жалобы».</p>';
     }
     return rows.join('');
   }
@@ -134,12 +127,11 @@
       '</div></div></div>';
 
     const learn = D.store.learning();
-    const ct = learn.customTags && typeof learn.customTags === 'object' ? learn.customTags : {};
     const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
-    const customTagCount = ['moodTags', 'complaints']
-      .reduce((n, g) => n + (Array.isArray(ct[g]) ? ct[g].length : 0) + (Array.isArray(ht[g]) ? ht[g].length : 0), 0);
+    const hiddenTagCount = ['moodTags', 'complaints']
+      .reduce((n, g) => n + (Array.isArray(ht[g]) ? ht[g].length : 0), 0);
     const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length +
-      learn.hiddenQuestions.length + customTagCount;
+      learn.hiddenQuestions.length + hiddenTagCount;
     html += '<details class="card"><summary><span class="card-title">Настройка алгоритма</span>' +
       '<span class="card-preview">' + (learnCount ? 'изменено: ' + learnCount : 'авто') + '</span></summary>' +
       '<div class="card-body">' +
@@ -155,8 +147,8 @@
       '<div class="learn-row" id="dismissedRow">' + dismissedRowHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Отключённые симптомы</div>' +
       '<div id="mutedList">' + mutedListHtml(learn) + '</div></div>' +
-      '<div class="learn-section"><div class="q-sub">Свои варианты в чипах</div>' +
-      '<div id="tagLearnList">' + customTagsHtml(learn) + '</div></div>' +
+      '<div class="learn-section"><div class="q-sub">Скрытые заголовки в чипах</div>' +
+      '<div id="tagLearnList">' + hiddenTagsHtml(learn) + '</div></div>' +
       '<div class="learn-section"><div class="q-sub">Скрытые вопросы</div>' +
       '<div id="hiddenList">' + hiddenListHtml(learn) + '</div></div>' +
       '</div></details>';
@@ -302,19 +294,6 @@
         return;
       }
 
-      const delCustomTag = ev.target.closest('[data-del-custom-tag]');
-      if (delCustomTag) {
-        const parts = (delCustomTag.getAttribute('data-del-custom-tag') || '').split(':');
-        const group = parts[0], idx = parseInt(parts[1], 10);
-        if (learn.customTags && Array.isArray(learn.customTags[group]) && idx >= 0) {
-          learn.customTags[group].splice(idx, 1);
-          D.store.save();
-          container.querySelector('#tagLearnList').innerHTML = customTagsHtml(learn);
-          D.toast('Вариант убран');
-        }
-        return;
-      }
-
       const unhideTag = ev.target.closest('[data-unhide-tag]');
       if (unhideTag) {
         const parts = (unhideTag.getAttribute('data-unhide-tag') || '').split(':');
@@ -322,8 +301,8 @@
         if (learn.hiddenTags && Array.isArray(learn.hiddenTags[group]) && idx >= 0) {
           learn.hiddenTags[group].splice(idx, 1);
           D.store.save();
-          container.querySelector('#tagLearnList').innerHTML = customTagsHtml(learn);
-          D.toast('Стандартный заголовок возвращён');
+          container.querySelector('#tagLearnList').innerHTML = hiddenTagsHtml(learn);
+          D.toast('Заголовок возвращён');
         }
         return;
       }

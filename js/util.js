@@ -148,11 +148,34 @@
     return { minutes: mins, hours, h, m, text };
   }
 
+  /** Ключ для сравнения заголовков тем: без регистра, ё → е, лишних пробелов. */
+  function tagKey(s) {
+    return String(s == null ? '' : s).trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+  }
+
+  const MOOD_DIR_LABELS = { better: 'улучшило', worse: 'ухудшило', mixed: 'по-разному' };
+  const MOOD_DIR_SUMMARY = { better: 'улучшало', worse: 'ухудшало', mixed: 'по-разному' };
+
+  /** «чаще ухудшало (9 из 12)» — по счётчикам направлений темы. */
+  function moodDirSummary(dirs) {
+    if (!dirs || typeof dirs !== 'object') return '';
+    const keys = ['worse', 'better', 'mixed'];
+    let total = 0, best = '', bestN = 0;
+    for (const k of keys) {
+      const n = dirs[k] || 0;
+      total += n;
+      if (n > bestN) { best = k; bestN = n; }
+    }
+    if (!total || !best) return '';
+    return 'чаще ' + MOOD_DIR_SUMMARY[best] + ' (' + bestN + ' из ' + total + ')';
+  }
+
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,
-    parseTime, sleepDuration
+    parseTime, sleepDuration,
+    tagKey, MOOD_DIR_LABELS, MOOD_DIR_SUMMARY, moodDirSummary
   };
 })();
