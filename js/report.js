@@ -388,9 +388,11 @@
 
   function renderAnalysis(container, signal) {
     const a = D.analyze.period(currentPeriod());
+    const simple = !!(D.isSimple && D.isSimple());
 
-    let html = '<div class="view-head"><h1>Анализ</h1>' +
-      '<p class="sub">Всё считается на телефоне. Это не диагноз и не медицинский совет.</p></div>';
+    let html = '<div class="view-head"><h1>Итоги</h1>' +
+      '<p class="sub">Наблюдения из записей на телефоне. Это не диагноз и не медицинский совет.</p></div>';
+    html += U.segSwitch('itogi', '#/analysis');
     html += periodChips();
 
     if (a.n === 0) {
@@ -414,38 +416,38 @@
       stat('Записей', a.n, ' ' + U.plural(a.n, 'день', 'дня', 'дней'), '') +
       '</div>';
 
-    if (a.psychoticDays) {
+    if (a.psychoticDays && !simple) {
       html += '<div class="card"><div class="card-head"><span class="card-title">Психотические симптомы</span>' +
         '<span class="card-preview">' + a.psychoticDays + ' ' + U.plural(a.psychoticDays, 'день', 'дня', 'дней') + '</span></div>' +
         '<div class="card-body">' + psychoticHtml(a.psychotic) +
-        '<p class="hint">Отмечено тобой в разделе «Дополнительно» — обязательно расскажи врачу.</p></div></div>';
+        '<p class="hint">Отмечено тобой в разделе «Состояние» — обязательно расскажи врачу.</p></div></div>';
     }
 
     const emoHtml = emotionsHtml(a.emotions);
     const urgeHtml = urgesHtml(a.urges);
-    if (emoHtml || urgeHtml) {
+    if (!simple && (emoHtml || urgeHtml)) {
       html += '<details class="card"><summary><span class="card-title">Состояние: эмоции и порывы</span>' +
         '<span class="card-preview">' + (a.urgeDays ? a.urgeDays + ' дн. с порывами' : '0–5') + '</span></summary>' +
         '<div class="card-body">' +
         (emoHtml ? '<div class="q">Эмоции в среднем</div>' + emoHtml : '') +
         (urgeHtml ? '<div class="q">Порывы</div>' + urgeHtml : '') +
-        '<p class="hint">Это твои собственные оценки от 0 до 5, а не диагноз. Сильные порывы и действия — важная информация для врача; о них стоит сказать прямо.</p>' +
+        '<p class="hint">Твои оценки от 0 до 5, не диагноз. О сильных порывах и действиях стоит сказать врачу прямо.</p>' +
         '</div></details>';
     }
 
-    if (a.skillsUsed && a.skillsUsed.length) {
+    if (!simple && a.skillsUsed && a.skillsUsed.length) {
       html += '<details class="card"><summary><span class="card-title">Навыки, которые помогали</span>' +
         '<span class="card-preview">' + a.skillsUsed.length + '</span></summary>' +
         '<div class="card-body">' + skillsUsedHtml(a.skillsUsed) +
-        '<p class="hint">То, что ты отмечал(а) в разделе «Состояние». Даже небольшая помощь считается — это твои рабочие способы.</p></div></details>';
+        '<p class="hint">Отмечено тобой в разделе «Состояние».</p></div></details>';
     }
 
-    if (a.chains && a.chains.length) {
+    if (!simple && a.chains && a.chains.length) {
       html += '<details class="card"><summary><span class="card-title">Разборы ситуаций</span>' +
         '<span class="card-preview">' + a.chains.length + '</span></summary>' +
         '<div class="card-body">' + chainsHtml(a.chains) +
         '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button>' +
-        '<p class="hint">Разбор по шагам: что было, что думал(а) и чувствовал(а), что сделал(а) и что попробовать в следующий раз.</p></div></details>';
+        '<p class="hint">Что было, что думал(а), что сделал(а) и что попробовать дальше.</p></div></details>';
     }
 
     const linksAll = (a.linkItems && a.linkItems.length) ? a.linkItems : ((a.links || []).map(text => ({ text, dates: [] })));
@@ -453,7 +455,7 @@
     html += '<div class="card" data-more-group="links"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
       '<div class="card-body">' + linkItemsHtml(a, 2) +
       (linkHidden ? moreBtn('Показать ещё ' + linkHidden) : '') +
-      '<p class="hint">Нажми на дату — откроется запись этого дня.</p></div></div>';
+      '<p class="hint">Нажми на дату — откроется запись дня.</p></div></div>';
 
     const doseChangesAll = [];
     for (const m of a.meds) {
@@ -486,7 +488,7 @@
     html += '<div class="card" data-more-group="questions"><div class="card-head"><span class="card-title">Вопросы к врачу</span>' +
       '<span class="card-preview">' + (a.questions.length + (a.diaryQuestions ? a.diaryQuestions.length : 0)) + '</span></div><div class="card-body">';
     if (!a.questions.length && !(a.diaryQuestions && a.diaryQuestions.length)) {
-      html += '<p class="hint">Пока нет вопросов. Они появятся из данных, а свои можно добавить в записи дня.</p>';
+      html += '<p class="hint">Пока нет вопросов. Свои можно добавить на «Сегодня» — под дневником.</p>';
     } else {
       if (a.questions.length) {
         html += '<ul class="q-list">' + a.questions.map((q, i) => {
@@ -718,8 +720,9 @@
     const s = D.store.settings();
     const compact = isCompact();
 
-    let html = '<div class="view-head"><h1>Отчёт для врача</h1>' +
-      '<p class="sub">' + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</p></div>';
+    let html = '<div class="view-head"><h1>Итоги</h1>' +
+      '<p class="sub">Отчёт для врача · ' + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</p></div>';
+    html += U.segSwitch('itogi', '#/report');
     html += periodChips();
 
     if (a.n === 0) {
@@ -743,6 +746,7 @@
       '<button type="button" class="btn primary" id="btnPrint">Печать / PDF</button>' +
       '<button type="button" class="btn" id="btnShare">Поделиться</button>' +
       '<button type="button" class="btn" id="btnCopy">Копировать</button>' +
+      '<button type="button" class="btn" id="btnFold">Показать все разделы</button>' +
       '<button type="button" class="btn" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>';
 
@@ -909,8 +913,23 @@
     html += '</div>'; // report
 
     container.innerHTML = html;
+    // на экране показываем главное, остальное — по кнопке (в PDF и на печати попадает всё)
+    foldReport(container);
     D._lastAnalysis = a;
     bind(container, signal);
+  }
+
+  /** Свернуть длинные разделы отчёта: на экране видно главное, печать не меняется. */
+  function foldReport(container) {
+    const body = container.querySelector('#reportBody');
+    if (!body) return;
+    const blocks = Array.from(body.querySelectorAll(':scope > .rep-block'));
+    if (blocks.length < 5) return;
+    const last = blocks[blocks.length - 1];
+    blocks.forEach((b, i) => {
+      if (i >= 4 && b !== last) b.classList.add('foldable');
+    });
+    body.classList.add('is-folded');
   }
 
   /* ---------- текстовый экспорт ---------- */
@@ -1189,6 +1208,14 @@
         const idx = parseInt(qaddDiary.getAttribute('data-qadd-diary'), 10);
         const a = D._lastAnalysis;
         if (a && a.diaryQuestions && a.diaryQuestions[idx]) addQuestion(a.diaryQuestions[idx].text, qaddDiary);
+        return;
+      }
+
+      if (ev.target.closest('#btnFold')) {
+        const body = container.querySelector('#reportBody');
+        if (!body) return;
+        const folded = body.classList.toggle('is-folded');
+        ev.target.closest('#btnFold').textContent = folded ? 'Показать все разделы' : 'Свернуть разделы';
         return;
       }
 

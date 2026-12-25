@@ -319,6 +319,51 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 .qscore.is-on { background: var(--accent); border-color: transparent; color: #fff; }
 .hint.auto-hint { margin: 10px 0 0; font-size: 12.5px; }
 
+/* v29: цифры 0–10 спрятаны — нажатие на само число открывает выбор */
+button.slider-val {
+  border: 0; background: transparent; padding: 0 2px; cursor: pointer;
+  font: inherit; color: var(--text); border-radius: 6px;
+}
+button.slider-val::after { content: ' ⌄'; font-size: 11px; color: var(--muted-2); }
+button.slider-val[aria-expanded="true"]::after { content: ' ⌃'; }
+button.slider-val.is-empty { color: var(--muted-2); }
+button.slider-val:active { background: var(--surface-2); }
+
+/* Мелкие свёрнутые блоки внутри карточек (энергия, аппетит, психоз) */
+.sub-more { margin: 12px 0 2px; border-top: 1px solid var(--line); padding-top: 8px; }
+.sub-more > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: var(--muted); padding: 3px 0;
+}
+.sub-more > summary::-webkit-details-marker { display: none; }
+.sub-more > summary::after { content: '＋'; margin-left: auto; font-weight: 400; color: var(--muted-2); }
+.sub-more[open] > summary::after { content: '−'; }
+
+/* Вопрос врачу — рядом с дневником, не отдельным разделом */
+.diary-q { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.diary-q:empty { display: none; }
+.diary-q .mini-btn { align-self: flex-start; }
+
+/* Переключатель режимов внутри вкладки (Итоги, Разбор, Помощь) */
+.seg {
+  display: flex; gap: 4px; margin: 0 0 12px; padding: 3px;
+  background: var(--surface-2); border-radius: 10px;
+}
+.seg-btn {
+  flex: 1 1 0; min-width: 0; padding: 7px 4px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
+  cursor: pointer; line-height: 1.2;
+}
+.seg-btn.is-on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* Простой вид: спокойный минимум */
+html.simple-mode .tab[data-route="triad"] { display: none; }
+
+/* Полный отчёт: лишние разделы свёрнуты на экране, но печатаются целиком */
+@media screen {
+  #reportBody.is-folded .rep-block.foldable { display: none; }
+}
+
 /* Подсказки первого запуска */
 .intro-card { background: var(--accent-soft); border-color: transparent; margin-bottom: 14px; }
 .intro-card .card-title { color: var(--accent-text); }
@@ -873,7 +918,7 @@ html.big-font body { zoom: 1.13; }
   html, body { background: #fff !important; }
   html.big-font body { zoom: 1; }
   body { padding: 0 !important; font-size: 11pt; line-height: 1.45; color: #111; }
-  .topbar, .tabbar, .toast, .no-print, .report-actions, .daynav, .period-chips, .report-mode, .mode-hint, .view-head { display: none !important; }
+  .topbar, .tabbar, .toast, .no-print, .report-actions, .daynav, .period-chips, .report-mode, .mode-hint, .view-head, .seg { display: none !important; }
   .view { padding: 0 !important; max-width: none !important; animation: none !important; }
   .report { border: 0 !important; border-radius: 0 !important; padding: 0 !important; box-shadow: none !important; background: #fff !important; }
   .rep-head { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 2px solid #222; }

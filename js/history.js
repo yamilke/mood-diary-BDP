@@ -92,7 +92,7 @@
     add('Вопросы врачу', joinList(e.questions));
     add('Лекарства', (e.meds || []).map(m => [m.name, m.dose, m.time].filter(Boolean).join(' ')).filter(Boolean).join('; '));
     add('Сон', [e.sleep && e.sleep.dream, e.sleep && e.sleep.remember].filter(Boolean).join('. '));
-    add('Дополнительно', [e.panicNote, e.psychoticNote, e.psychoticDuration, e.appetite].filter(Boolean).join('; '));
+    add('Состояние', [e.panicNote, e.psychoticNote, e.psychoticDuration, e.appetite].filter(Boolean).join('; '));
     add('Осознание', triadText(e.triad));
     return fields;
   }
@@ -226,10 +226,6 @@
 
     let html = '<div class="view-head"><h1>История</h1>' +
       '<p class="sub">' + (dates.length ? 'Записей: ' + dates.length : 'Пока пусто') + '</p></div>';
-
-    html += '<div class="quick-links">' +
-      '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
-      '</div>';
 
     // переход к произвольной дате
     html += '<div class="card jump-card"><label class="field"><span>Открыть день</span>' +

@@ -37,6 +37,7 @@
     const pos = empty ? Math.round((def.min + def.max) / 2) : value;
     const pct = U.clamp((pos - def.min) / (def.max - def.min), 0, 1) * 100;
     let quick = '';
+    let valTag = 'span';
     if (quickScales.includes(path)) {
       const nums = [];
       for (let i = def.min; i <= def.max; i++) {
@@ -44,18 +45,20 @@
         nums.push('<button type="button" class="qscore' + (on ? ' is-on' : '') + '" data-quick-val="' + i +
           '" aria-label="' + U.esc(def.label) + ': ' + i + '" aria-pressed="' + on + '">' + i + '</button>');
       }
-      quick = '<div class="quick-scores" data-quick="' + path + '">' + nums.join('') + '</div>';
+      // 11 кнопок на первом экране — шум. Само число становится кнопкой: нажал — выбрал цифру.
+      valTag = 'button type="button" data-quick-toggle aria-expanded="false"';
+      quick = '<div class="quick-scores" data-quick="' + path + '" hidden>' + nums.join('') + '</div>';
     }
     return '' +
       '<div class="slider" data-slider="' + path + '">' +
       '<div class="slider-top">' +
       '<span class="slider-label">' + U.esc(def.label) + '</span>' +
-      '<span class="slider-val' + (empty ? ' is-empty' : '') + '" data-val>' + (empty ? '—' : U.num(pos, def.step < 1 ? 1 : 0)) + '</span>' +
+      '<' + valTag + ' class="slider-val' + (empty ? ' is-empty' : '') + '" data-val>' + (empty ? '—' : U.num(pos, def.step < 1 ? 1 : 0)) + '</' + (valTag === 'span' ? 'span' : 'button') + '>' +
       '</div>' +
       '<input type="range" min="' + def.min + '" max="' + def.max + '" step="' + def.step + '" value="' + pos + '" ' +
       'style="--pct:' + pct.toFixed(1) + '%" ' +
       'data-field="' + path + '" class="' + (empty ? 'is-empty' : '') + '" aria-label="' + U.esc(def.label) + '">' +
-      (quick ? '' : '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>') +
+      '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>' +
       quick +
       '</div>';
   }
@@ -123,25 +126,25 @@
   }
 
   // Разделы «Дополнить день»: не стопка карточек, а компактные плитки.
+  // Шесть плиток — столько ещё удерживается в голове (Закон Миллера).
   const SECTION_TILES = [
     { id: 'mood', label: 'Настроение' },
-    { id: 'sleep', label: 'Сон' },
+    { id: 'sleep', label: 'Сон и тело' },
     { id: 'meds', label: 'Лекарства' },
     { id: 'complaints', label: 'Жалобы' },
-    { id: 'good', label: 'Хорошие моменты' },
-    { id: 'questions', label: 'Вопросы врачу' },
-    { id: 'state', label: 'Состояние' },
-    { id: 'extra', label: 'Дополнительно' }
+    { id: 'good', label: 'Хорошее' },
+    { id: 'state', label: 'Состояние' }
   ];
 
   function sectionTilesHtml() {
+    const simple = D.isSimple && D.isSimple();
+    const tiles = SECTION_TILES.filter(t => !(simple && t.id === 'state'));
     return '<div class="section-nav" data-section-nav>' +
       '<div class="section-nav-head">' +
       '<span class="section-nav-title">Дополнить день</span>' +
-      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>10</span></span>' +
       '</div>' +
       '<div class="section-tiles">' +
-      SECTION_TILES.map(t =>
+      tiles.map(t =>
         '<button type="button" class="section-tile" data-section-toggle="' + t.id + '" aria-expanded="false" aria-controls="section-' + t.id + '">' +
         '<span class="section-tile-name">' + t.label + '</span>' +
         '<span class="section-tile-meta" data-tile-meta="' + t.id + '"></span>' +
@@ -413,34 +416,9 @@
   function hasStateInfo(e) {
     const anyScore = o => !!o && typeof o === 'object' &&
       Object.keys(o).some(k => isNum(o[k]));
-    return anyScore(e.emotions) || anyScore(e.urges) ||
+    return anyScore(e.emotions) || anyScore(e.urges) || !!e.psychotic ||
       (e.urgeActs && typeof e.urgeActs === 'object' && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) ||
       (e.skillsUsed || []).some(x => String(x || '').trim());
-  }
-
-  /** Сколько разделов дня заполнено (для счётчика на «Сегодня»). */
-  function dayProgress(e) {
-    const sl = e.sleep || {};
-    const slFilled = isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings) ||
-      ['bed', 'wake', 'remember', 'dream'].some(k => String(sl[k] || '').trim());
-    const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
-    const checks = [
-      isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability),
-      (e.moodTags || []).some(x => String(x || '').trim()) || String(e.moodWhy || '').trim() !== '' ||
-        Object.keys(e.moodEffects || {}).length > 0,
-      slFilled,
-      String(e.diary || '').trim() !== '',
-      (e.meds || []).some(m => m && ['name', 'dose', 'time'].some(k => String(m[k] || '').trim())),
-      (e.complaints || []).some(x => String(x || '').trim()) || String(e.anxietyWhy || '').trim() !== '' ||
-        Object.keys(details).some(k => String(details[k] || '').trim()),
-      (e.good || []).some(x => String(typeof x === 'string' ? x : (x && x.text) || '').trim()),
-      (e.questions || []).some(x => String(x || '').trim()),
-      hasStateInfo(e),
-      String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
-        !!e.psychotic || String(e.psychoticNote || '').trim() !== '' ||
-        String(e.psychoticDuration || '').trim() !== '' || !!e.psychoticNight
-    ];
-    return { count: checks.filter(Boolean).length, total: checks.length };
   }
 
   function clearRangeUi(el) {
@@ -452,22 +430,6 @@
       valEl.textContent = '—';
       valEl.classList.add('is-empty');
     }
-  }
-
-  function updateProgress(container, e) {
-    const box = container.querySelector('[data-day-progress]');
-    if (!box) return;
-    const p = dayProgress(e);
-    const pct = Math.round(p.count / p.total * 100);
-    const cnt = box.querySelector('[data-progress-count]');
-    if (cnt) cnt.textContent = String(p.count);
-    const tot = box.querySelector('[data-progress-total]');
-    if (tot) tot.textContent = String(p.total);
-    const pctEl = box.querySelector('[data-progress-pct]');
-    if (pctEl) pctEl.textContent = pct + '%';
-    const fill = box.querySelector('[data-progress-fill]');
-    if (fill) fill.style.width = pct + '%';
-    box.classList.toggle('is-full', p.count === p.total);
   }
 
   /* ---------- рендер ---------- */
@@ -483,8 +445,6 @@
     const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
     const moodPreview = moodPreviewOf(e, trim);
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
-    const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : '',
-      e.psychotic ? 'психотические симптомы' : ''].filter(Boolean).join(' · ');
     const statePreview = [
       (e.skillsUsed || []).length ? 'навыки: ' + e.skillsUsed.length : '',
       hasStateInfo(e) ? 'эмоции и порывы' : ''
@@ -494,7 +454,6 @@
     const goodPreview = e.good.filter(Boolean).length
       ? (e.goodStarred && e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim(e.good.filter(Boolean)[0], 26)
       : '';
-    const qPreview = e.questions.filter(Boolean).length ? e.questions.filter(Boolean).length + ' шт.' : '';
 
     const entryCount = Object.keys(S().state.entries || {}).length;
     const showIntro = isToday && !S().settings().introDone && entryCount < 3;
@@ -517,7 +476,7 @@
       (showIntro
         ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
           '<div class="card-body"><ul class="intro-list">' +
-          '<li>Оцени настроение и тревогу от 0 до 10 — нажми цифру или подвинь ползунок.</li>' +
+          '<li>Оцени настроение и тревогу — подвинь ползунок или нажми «Точная оценка» и выбери цифру.</li>' +
           '<li>Ниже запиши мысль в дневник или открой нужный раздел плиткой. Обязательных полей нет.</li>' +
           '<li>Всё сохраняется само на этом телефоне. Отчёт для врача — во вкладке «Отчёт».</li>' +
           '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
@@ -534,8 +493,6 @@
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
-      '<button type="button" class="quick-link" data-goto="#/chains">Разбор ситуации</button>' +
-      '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>' +
 
       '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +
@@ -546,27 +503,36 @@
       '<div class="card-body">' +
       sliderHtml('mood', e.mood) +
       sliderHtml('anxiety', e.anxiety) +
+      (D.isSimple && D.isSimple() ? '' :
+        '<details class="sub-more" data-sub-more>' +
+        '<summary>Энергия и раздражительность</summary>' +
+        sliderHtml('energy', e.energy) +
+        sliderHtml('irritability', e.irritability) +
+        '</details>') +
       '</div></div>' +
 
       '<div class="card card-static diary-card">' +
       '<div class="card-head"><span class="card-title">Дневник</span></div>' +
       '<div class="card-body">' +
-      textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 3) +
+      textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 2) +
+      '<div class="diary-q">' +
+      '<div data-list="questions">' + (e.questions.length
+        ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
+      '<button type="button" class="mini-btn" data-add="questions">+ вопрос врачу</button>' +
+      '</div>' +
       '</div></div>' +
 
       sectionTilesHtml() +
 
-      section('mood', 'Настроение и что повлияло', moodPreview,
+      section('mood', 'Настроение', moodPreview,
         chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
         chipAddHtml('moodTags') +
         '<div data-mood-effects>' + moodEffectsHtml(e.moodTags, e.moodEffects) + '</div>' +
         '<div class="q">Общее за день</div>' +
-        '<p class="hint guide-hint">Мягкие вопросы: что случилось? что ты почувствовал(а)? что помогло бы?</p>' +
-        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2) +
-        '<p class="hint">Общий текст дня: в «Анализе» и отчёте он показывается отдельно, а не под каждой темой.</p>',
+        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2),
         false) +
 
-      section('sleep', 'Сон', sleepPreview,
+      section('sleep', 'Сон и тело', sleepPreview,
         copyBtn('sleep', prevSleepDate) +
         sliderHtml('sleep.hours', e.sleep.hours) +
         '<div class="row-line">' +
@@ -578,7 +544,15 @@
         sliderHtml('sleep.quality', e.sleep.quality) +
         '<div class="q">Помнишь сон?</div>' +
         chipGroup('sleep.remember', D.data.dreamMemory, e.sleep.remember ? [e.sleep.remember] : [], { single: true, small: true }) +
-        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3),
+        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3) +
+        '<details class="sub-more">' +
+        '<summary>Аппетит и паника</summary>' +
+        '<div class="q">Аппетит</div>' +
+        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
+        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
+        '<span>Был панический эпизод</span></label>' +
+        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
+        '</details>',
         false) +
 
       section('meds', 'Лекарства', medPreview,
@@ -588,7 +562,7 @@
         false) +
 
       section('complaints', 'Жалобы', complaintsPreview,
-        '<p class="hint">Отметь, что беспокоит, и коротко допиши, что именно. Алгоритм учитывает выбранные темы и слова из пояснений.</p>' +
+        '<p class="hint">Отметь, что беспокоит, и коротко допиши что именно.</p>' +
         chipGroup('complaints', tagOptionsWith('complaints', e.complaints), e.complaints, { limit: 10 }) +
         chipAddHtml('complaints') +
         '<div class="complaint-followups" data-complaint-notes>' + complaintNotesHtml(e.complaints, e.complaintDetails) + '</div>' +
@@ -597,50 +571,36 @@
         false) +
 
       section('good', 'Хорошие моменты', goodPreview,
-        '<p class="hint">Даже мелочи: прогулка, вкусная еда, разговор, что-то получилось. Нажми ★ у особенно важного — оно попадёт в отчёт первым.</p>' +
+        '<p class="hint">Даже мелочи. ★ — особенно важное, оно попадёт в отчёт первым.</p>' +
         '<div data-list="good">' + (e.good.length
           ? e.good.map(g => goodRowHtml(g, (e.goodStarred || []).includes(g))).join('') : '') + '</div>' +
         '<button type="button" class="add-btn" data-add="good">+ Добавить</button>',
         false) +
 
-      section('questions', 'Вопросы к врачу', qPreview,
-        '<p class="hint">Что спросить на приёме. Автоматические вопросы появятся во вкладке «Анализ».</p>' +
-        '<div data-list="questions">' + (e.questions.length ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
-        '<button type="button" class="add-btn" data-add="questions">+ Добавить вопрос</button>',
-        false) +
-
-      section('state', 'Состояние и навыки', statePreview,
+      section('state', 'Состояние', statePreview,
         '<div class="q">Эмоции сегодня</div>' +
-        '<p class="hint">0 — нет, 5 — очень сильно. Это не оценка тебя, а наблюдение, чтобы видеть картину целиком.</p>' +
+        '<p class="hint">0 — нет, 5 — очень сильно. Это наблюдение, а не оценка тебя.</p>' +
         score05Html('emotions', D.data.emotions, e.emotions) +
         '<div class="q">Порывы</div>' +
-        '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный. Если было действие — отметь это ниже.</p>' +
+        '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный.</p>' +
         score05Html('urges', D.data.urges, e.urges) +
         urgeActsHtml(e.urgeActs) +
         '<div class="q">Что помогло сегодня</div>' +
-        '<p class="hint">Отметь навыки, которые использовал(а), даже если помогло немного. Так будет видно, что подходит именно тебе.</p>' +
+        '<p class="hint">Даже если помогло немного — отметь.</p>' +
         chipGroup('skillsUsed', D.data.dbtSkills, e.skillsUsed, { small: true }) +
-        '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
-        false) +
-
-      section('extra', 'Дополнительно', extraPreview,
-        sliderHtml('energy', e.energy) +
-        sliderHtml('irritability', e.irritability) +
-        '<div class="q">Аппетит</div>' +
-        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
-        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
-        '<span>Был панический эпизод</span></label>' +
-        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
+        '<details class="sub-more">' +
+        '<summary>Психотические симптомы</summary>' +
         '<label class="checkline"><input type="checkbox" data-field="psychotic"' + (e.psychotic ? ' checked' : '') + '>' +
         '<span>Были психотические симптомы</span></label>' +
         '<div class="psychotic-when" data-psychotic-when' + (e.psychotic ? '' : ' hidden') + '>' +
         '<p class="hint">Голоса, видения, бред, ощущение слежки или воздействия.</p>' +
-        textarea('psychoticNote', e.psychoticNote, 'Когда и что именно? Например: 12 декабря вечером слышал(а) голоса', 2) +
+        textarea('psychoticNote', e.psychoticNote, 'Когда и что именно?', 2) +
         '<div class="q">Сколько длилось</div>' +
         chipGroup('psychoticDuration', D.data.psychoticDurations, e.psychoticDuration ? [e.psychoticDuration] : [], { single: true, small: true }) +
         '<label class="checkline psychotic-night"><input type="checkbox" data-field="psychoticNight"' + (e.psychoticNight ? ' checked' : '') + '>' +
         '<span>Было ночью или без сна</span></label>' +
-        '</div>',
+        '</div></details>' +
+        '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
         false);
 
     container.innerHTML = html;
@@ -787,18 +747,16 @@
     const hasText = v => String(v || '').trim() !== '';
     set('mood', cnt((e.moodTags || []).length) || (hasText(e.moodWhy) ? 'есть' : ''));
     const sl = e.sleep || {};
+    const body = hasText(e.appetite) || e.panic || hasText(e.panicNote);
     set('sleep', isNum(sl.hours) ? U.num(sl.hours) + ' ч' :
-      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember)) ? 'есть' : '');
+      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember) || body) ? 'есть' : '');
     set('meds', cnt((e.meds || []).filter(m => m && ['name', 'dose', 'time'].some(k => hasText(m[k]))).length));
     const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
     set('complaints', cnt((e.complaints || []).length) ||
       (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
     set('good', cnt((e.good || []).filter(Boolean).length));
-    set('questions', cnt((e.questions || []).filter(Boolean).length));
-    set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length : (hasStateInfo(e) ? 'есть' : ''));
-    const extra = isNum(e.energy) || isNum(e.irritability) || hasText(e.appetite) || e.panic || e.psychotic ||
-      hasText(e.panicNote) || hasText(e.psychoticNote);
-    set('extra', extra ? 'есть' : '');
+    set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length :
+      (hasStateInfo(e) || e.psychotic ? 'есть' : ''));
   }
 
   function updatePreviews(container, date) {
@@ -816,18 +774,11 @@
     set('good', e.good.length
       ? (e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim((e.goodStarred[0] || e.good[0]), 26)
       : '');
-    set('questions', e.questions.length ? e.questions.length + ' ' + U.plural(e.questions.length, 'вопрос', 'вопроса', 'вопросов') : '');
-    set('extra', [
-      e.energy != null ? 'энергия ' + e.energy : '',
-      e.panic ? 'паника' : '',
-      e.psychotic ? 'психотические симптомы' : ''
-    ].filter(Boolean).join(' · '));
     const stateBits = [];
     if ((e.skillsUsed || []).length) stateBits.push('навыки: ' + e.skillsUsed.length);
     const urgeMax = Object.values(e.urges || {}).filter(isNum).reduce((m, v) => Math.max(m, v), -1);
     if (urgeMax >= 0) stateBits.push('порывы до ' + urgeMax + '/5');
     set('state', stateBits.join(' · '));
-    updateProgress(container, e);
     updateTileMeta(container, e);
   }
 
@@ -933,6 +884,11 @@
 
     container.addEventListener('input', onInput, opts);
     container.addEventListener('change', onInput, opts);
+    // дневник: две строки «на глаз», при фокусе раскрывается
+    container.addEventListener('focusin', ev => {
+      const ta = ev.target;
+      if (ta.matches && ta.matches('textarea[data-field="diary"]') && ta.rows < 6) ta.rows = 6;
+    }, opts);
     container.addEventListener('keydown', ev => {
       if (ev.key !== 'Enter') return;
       if (ev.target.matches('[data-chip-new]')) {
@@ -1058,6 +1014,17 @@
           D.toast(added ? 'Добавлено лекарств: ' + added : 'Все лекарства из прошлой записи уже есть');
           return;
         }
+        return;
+      }
+
+      // кнопки 0–10 спрятаны за числом: нажал на оценку — выбираешь цифру
+      const quickToggle = ev.target.closest('[data-quick-toggle]');
+      if (quickToggle) {
+        const wrap = quickToggle.closest('[data-slider]');
+        const box = wrap && wrap.querySelector('[data-quick]');
+        if (!box) return;
+        box.hidden = !box.hidden;
+        quickToggle.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
         return;
       }
 

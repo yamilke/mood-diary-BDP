@@ -377,6 +377,7 @@
         reportCompact: false, // отчёт «на одну страницу»
         introDone: false,     // подсказки первого запуска закрыты
         largeFont: false,     // крупный шрифт
+        simpleView: false,    // простой вид: только главное
         triadMode: 'cbt',
         meds: []   // [{id, name, dose}]
       },

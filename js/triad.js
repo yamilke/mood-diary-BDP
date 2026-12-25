@@ -208,8 +208,9 @@
     }).join('');
 
     const html = '' +
-      '<div class="view-head"><h1>Осознание</h1>' +
-      '<p class="sub">Триада КПТ или АСТ: заметить, что было в мыслях и чувствах, какой был поступок и что можно изменить. Это не диагноз и не медицинский совет.</p></div>' +
+      '<div class="view-head"><h1>Разбор дня</h1>' +
+      '<p class="sub">Триада КПТ или АСТ: мысли, чувства, поступок. Это не диагноз.</p></div>' +
+      U.segSwitch('razbor', '#/triad') +
 
       '<div class="daynav">' +
       '<button type="button" class="nav-btn" data-goto="#/triad/' + prev + '" aria-label="Предыдущий день">‹</button>' +

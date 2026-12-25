@@ -171,8 +171,35 @@
     return 'чаще ' + MOOD_DIR_SUMMARY[leaders[0]] + ' (' + bestN + ' из ' + total + ')';
   }
 
+  /** Разделы-режимы внутри одной вкладки (v29). */
+  const SEGMENTS = {
+    itogi: [
+      { route: '#/analysis', label: 'Мне' },
+      { route: '#/report', label: 'Врачу' },
+      { route: '#/visits', label: 'Приёмы' }
+    ],
+    razbor: [
+      { route: '#/triad', label: 'День' },
+      { route: '#/chains', label: 'Ситуация' }
+    ],
+    pomosh: [
+      { route: '#/help', label: 'Помощь' },
+      { route: '#/plan', label: 'План' }
+    ]
+  };
+
+  /** Переключатель режимов: один экран — несколько спокойных входов вместо отдельных вкладок. */
+  function segSwitch(kind, active) {
+    const items = SEGMENTS[kind] || [];
+    return '<nav class="seg" aria-label="Разделы">' + items.map(it =>
+      '<button type="button" class="seg-btn' + (it.route === active ? ' is-on' : '') + '"' +
+      (it.route === active ? ' aria-current="page"' : '') +
+      ' data-goto="' + it.route + '">' + esc(it.label) + '</button>').join('') + '</nav>';
+  }
+
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
+    SEGMENTS, segSwitch,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,

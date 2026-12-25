@@ -25,11 +25,12 @@
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>План на трудный момент</h1>' +
-      '<p class="sub">Это план безопасности: заполни заранее, пока относительно спокойно. В трудный момент открой «Стало тяжело» — там будут твои слова, навыки, дыхание и контакты.</p></div>';
+      '<p class="sub">План безопасности: заполни заранее, пока спокойно. В трудный момент открой его на экране «Стало тяжело».</p></div>';
+
+    html += U.segSwitch('pomosh', '#/plan');
 
     html += '<div class="btn-col plan-top">' +
       '<button type="button" class="btn primary" data-goto="#/help">Стало тяжело — открыть помощь</button>' +
-      '<button type="button" class="btn" data-goto="#/chains">Разбор ситуации</button>' +
       '</div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">1. Ранние признаки</span>' +

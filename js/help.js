@@ -292,7 +292,8 @@
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>Стало тяжело</h1>' +
-      '<p class="sub">Ты не один(а). Дыши медленнее, чем хочется. Это не лечение и не замена врачу — просто опора на несколько минут.</p></div>';
+      '<p class="sub">Ты не один(а). Дыши медленнее, чем хочется. Это не замена врачу.</p></div>';
+    html += U.segSwitch('pomosh', '#/help');
 
     html += '<div class="card help-sos"><div class="card-body">' +
       '<div class="help-sos-row">' +
@@ -331,17 +332,16 @@
       '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
       '</div></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Навыки: что можно попробовать</span>' +
-      '<span class="card-preview">' + SKILLS.length + ' · нажми, чтобы открыть</span></div>' +
+    html += '<details class="card"><summary><span class="card-title">Навыки: что можно попробовать</span>' +
+      '<span class="card-preview">' + SKILLS.length + ' · открой нужный</span></summary>' +
       '<div class="card-body">' +
-      '<p class="hint">Это навыки из ДБТ — их можно пробовать по одному. Не обязательно делать «правильно»: подойдёт то, что чуть-чуть легче.</p>' +
+      '<p class="hint">Пробуй по одному. Не обязательно делать «правильно» — подойдёт то, что чуть легче.</p>' +
       skillsHtml() +
-      '<p class="hint">Если после навыка не стало легче — это не провал. Попробуй другой или позвони близкому.</p>' +
-      '</div></div>';
+      '</div></details>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Мой план</span>' +
-      '<span class="card-preview">' + (planHasContent(plan) ? 'план безопасности' : 'пока пусто') + '</span></div>' +
-      '<div class="card-body">' + planHtml(plan) + '</div></div>';
+    html += '<details class="card"><summary><span class="card-title">Мой план</span>' +
+      '<span class="card-preview">' + (planHasContent(plan) ? 'план безопасности' : 'пока пусто') + '</span></summary>' +
+      '<div class="card-body">' + planHtml(plan) + '</div></details>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Мои фразы</span>' +
       '<span class="card-preview" data-phrase-count>' + (plan.phrases.length ? plan.phrases.length : 'пока нет') + '</span></div>' +
@@ -352,15 +352,9 @@
       '<button type="button" class="btn primary" data-phrase-add>Добавить</button></div>' +
       '</div></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Мои опоры</span>' +
-      '<span class="card-preview">из твоих записей</span></div>' +
-      '<div class="card-body">' + supportsHtml() + '</div></div>';
-
-    html += '<div class="btn-col help-bottom">' +
-      '<button type="button" class="btn" data-goto="#/chains">Разбор ситуации</button>' +
-      '<button type="button" class="btn" data-goto="#/plan">План на трудный момент</button>' +
-      '<button type="button" class="btn" data-goto="#/today">Вернуться к дню</button>' +
-      '</div>';
+    html += '<details class="card"><summary><span class="card-title">Мои опоры</span>' +
+      '<span class="card-preview">из твоих записей</span></summary>' +
+      '<div class="card-body">' + supportsHtml() + '</div></details>';
 
     html += '<p class="hint help-note">Это не лечение и не заменяет врача. Если тяжело долго или есть мысли о смерти — скажи близкому или врачу; при непосредственной опасности звони 112.</p>';
 

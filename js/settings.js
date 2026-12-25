@@ -86,16 +86,16 @@
   function render(container, signal) {
     const s = D.store.settings();
     const meds = s.meds || [];
+    const simple = !!s.simpleView;
 
     let html = '<div class="view-head"><h1>Настройки</h1></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Как к тебе обращаться</span></div>' +
-      '<div class="card-body"><input class="inp" id="setName" placeholder="Имя (для отчёта)" value="' + U.esc(s.name) + '">' +
-      '<p class="hint">Появится в шапке отчёта для врача.</p></div></div>';
-
-    html += '<div class="card"><div class="card-head"><span class="card-title">Мои лекарства</span>' +
-      '<span class="card-preview">' + meds.length + '</span></div><div class="card-body">' +
-      '<p class="hint">Список для быстрого выбора при заполнении дня.</p>' +
+    /* --- Лечение: лекарства, приёмы, план, разбор --- */
+    html += '<details class="card"><summary><span class="card-title">Лечение</span>' +
+      '<span class="card-preview">' + (meds.length ? 'лекарств: ' + meds.length : 'лекарства и приёмы') + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="learn-section"><div class="q-sub">Мои лекарства</div>' +
+      '<p class="hint">Список для быстрого выбора в записи дня.</p>' +
       '<div id="medListEdit">' + meds.map(m =>
         '<div class="row-line" data-med-id="' + U.esc(m.id) + '">' +
         '<input class="inp" data-med-name value="' + U.esc(m.name) + '" placeholder="Название">' +
@@ -103,34 +103,59 @@
         '<button type="button" class="row-del" data-del-med aria-label="Удалить">' +
         '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
         '</div>').join('') + '</div>' +
-      '<button type="button" class="add-btn" id="addMed">+ Добавить лекарство</button></div></div>';
+      '<button type="button" class="add-btn" id="addMed">+ Добавить лекарство</button></div>' +
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Приёмы у врача</span>' +
-      '<span class="card-preview">' + D.store.visits().length + '</span></div><div class="card-body">' +
-      '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
-      '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
+      '<div class="learn-section"><div class="q-sub">Приёмы у врача</div>' +
+      '<p class="hint">Записей: ' + D.store.visits().length + '. Что изменили в лечении и что сказал врач.</p>' +
+      '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы</button></div>' +
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Разбор ситуации</span>' +
-      '<span class="card-preview">' + D.store.chains().length + '</span></div><div class="card-body">' +
-      '<p class="hint">Пошаговый разбор: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия → навык. Без самокритики — ищем, на что можно повлиять.</p>' +
-      '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div></div>';
+      '<div class="learn-section"><div class="q-sub">План на трудный момент</div>' +
+      '<p class="hint">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'Заполнен.' : 'Пока пусто.') +
+      ' Признаки кризиса, шаги, люди и контакты. Виден на «Стало тяжело» и в отчёте врачу.</p>' +
+      '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div>' +
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">План на трудный момент</span>' +
-      '<span class="card-preview">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'заполнен' : 'пока пусто') +
-      '</span></div><div class="card-body">' +
-      '<p class="hint">План безопасности: признаки кризиса, шаги, люди и места, ограничение доступа к средствам, ради чего остаться, контакты. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
-      '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div></div>';
+      (simple ? '' :
+        '<div class="learn-section"><div class="q-sub">Разбор ситуации</div>' +
+        '<p class="hint">Разборов: ' + D.store.chains().length + '. Событие → мысли → эмоции → порыв → навык.</p>' +
+        '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div>') +
+      '</div></details>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +
-      '<div class="card-body"><div class="chips" data-theme-group>' +
+    /* --- Данные --- */
+    html += '<details class="card"><summary><span class="card-title">Данные и бэкап</span>' +
+      '<span class="card-preview">записей: ' + D.store.count() + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="learn-section"><div class="q-sub">Как к тебе обращаться</div>' +
+      '<input class="inp" id="setName" placeholder="Имя (для отчёта)" value="' + U.esc(s.name) + '">' +
+      '<p class="hint">Появится в шапке отчёта врачу.</p></div>' +
+      '<div class="learn-section"><div class="q-sub">Резервная копия</div>' +
+      '<p class="hint">Всё хранится только на этом телефоне. Перед сменой устройства или очисткой Safari сделай бэкап.</p>' +
+      '<div class="btn-col">' +
+      '<button type="button" class="btn" id="btnBackup">Скачать бэкап (.json)</button>' +
+      '<button type="button" class="btn" id="btnCsv">Скачать таблицу (.csv)</button>' +
+      '<label class="btn file-btn">Загрузить бэкап<input type="file" id="fileImport" accept="application/json,.json" hidden></label>' +
+      '<button type="button" class="btn danger" id="btnClear">Удалить все данные</button>' +
+      '</div></div></div></details>';
+
+    /* --- Вид --- */
+    const themeName = ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная' })[s.theme || 'auto'];
+    html += '<details class="card"><summary><span class="card-title">Вид</span>' +
+      '<span class="card-preview">' + themeName + (s.largeFont ? ' · крупный шрифт' : '') + (simple ? ' · простой' : '') + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="chips" data-theme-group>' +
       ['auto', 'light', 'dark'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
         '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
       '</div><div class="q">Размер текста</div><div class="chips" data-font-group>' +
       [[false, 'Обычный'], [true, 'Крупный']].map(([val, label]) =>
         '<button type="button" class="chip' + (!!s.largeFont === val ? ' is-on' : '') +
         '" data-large-font="' + (val ? '1' : '0') + '">' + label + '</button>').join('') +
-      '</div></div></div>';
+      '</div><div class="q">Сколько показывать</div><div class="chips" data-simple-group>' +
+      [[false, 'Полный'], [true, 'Простой']].map(([val, label]) =>
+        '<button type="button" class="chip' + (simple === val ? ' is-on' : '') +
+        '" data-simple-view="' + (val ? '1' : '0') + '">' + label + '</button>').join('') +
+      '</div><p class="hint">Простой вид убирает разбор, эмоции и психоз — остаются день, история, итоги и помощь.</p>' +
+      '</div></details>';
 
+    /* --- Алгоритм --- */
     const learn = D.store.learning();
     const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
     const hiddenTagCount = ['moodTags', 'complaints']
@@ -140,7 +165,7 @@
     html += '<details class="card"><summary><span class="card-title">Настройка алгоритма</span>' +
       '<span class="card-preview">' + (learnCount ? 'изменено: ' + learnCount : 'авто') + '</span></summary>' +
       '<div class="card-body">' +
-      '<p class="hint">Алгоритм подстраивается под тебя локально: можно добавить свои слова-синонимы, отключить лишние симптомы и скрыть ненужные вопросы. Всё хранится только на телефоне и попадает в бэкап.</p>' +
+      '<p class="hint">Алгоритм подстраивается под тебя локально: свои слова-синонимы, отключённые симптомы, скрытые вопросы. Всё в бэкапе.</p>' +
       '<div class="learn-section"><div class="q-sub">Мои слова → симптом</div>' +
       '<div class="row-line"><input class="inp" id="aliasPhrase" placeholder="Например: мутит, ком в горле">' +
       '<select class="inp w-term" id="aliasTerm">' + allTerms(learn).map(t =>
@@ -158,28 +183,19 @@
       '<div id="hiddenList">' + hiddenListHtml(learn) + '</div></div>' +
       '</div></details>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Данные</span></div><div class="card-body">' +
-      '<p class="hint">Всё хранится только на этом устройстве. Чтобы не потерять записи при смене телефона или очистке Safari — делай бэкап.</p>' +
-      '<div class="btn-col">' +
-      '<button type="button" class="btn" id="btnBackup">Скачать бэкап (.json)</button>' +
-      '<button type="button" class="btn" id="btnCsv">Скачать таблицу (.csv)</button>' +
-      '<label class="btn file-btn">Загрузить бэкап<input type="file" id="fileImport" accept="application/json,.json" hidden></label>' +
-      '<button type="button" class="btn danger" id="btnClear">Удалить все данные</button>' +
-      '</div></div></div>';
-
-    html += '<div class="card"><div class="card-head"><span class="card-title">Установка на iPhone</span></div><div class="card-body">' +
+    /* --- Установка и о приложении --- */
+    html += '<details class="card"><summary><span class="card-title">Установка и о приложении</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="learn-section"><div class="q-sub">Установка на iPhone</div>' +
       '<ol class="steps">' +
       '<li>Открой приложение в <b>Safari</b>.</li>' +
-      '<li>Нажми кнопку «Поделиться» <span class="kbd">⬆︎</span> внизу.</li>' +
+      '<li>Нажми «Поделиться» <span class="kbd">⬆︎</span> внизу.</li>' +
       '<li>Выбери «На экран „Домой“».</li>' +
       '<li>Готово — иконка появится среди приложений, работает без интернета.</li>' +
-      '</ol></div></div>';
-
-    html += '<div class="card"><div class="card-head"><span class="card-title">О приложении</span></div><div class="card-body">' +
+      '</ol></div>' +
       '<p class="hint">«Дневник состояния» помогает подготовиться к приёму у психиатра или психотерапевта: настроение, тревога, сон, лекарства, хорошие моменты и вопросы врачу.</p>' +
-      '<p class="hint">Данные не отправляются в интернет. Анализ — это простые подсчёты и поиск слов в твоих записях, а не медицинское заключение.</p>' +
-      '<p class="hint">Записей в дневнике: ' + D.store.count() + '</p>' +
-      '</div></div>';
+      '<p class="hint">Данные не отправляются в интернет. Анализ — простые подсчёты и поиск слов в записях, а не медицинское заключение.</p>' +
+      '</div></details>';
 
     container.innerHTML = html;
     bind(container, signal);
@@ -235,6 +251,16 @@
         D.store.save();
         D.applyTheme();
         container.querySelectorAll('[data-theme-group] [data-theme]').forEach(c => c.classList.toggle('is-on', c === theme));
+        return;
+      }
+
+      const simpleBtn = ev.target.closest('[data-simple-group] [data-simple-view]');
+      if (simpleBtn) {
+        s.simpleView = simpleBtn.getAttribute('data-simple-view') === '1';
+        D.store.save();
+        D.applyTheme();
+        D.rerender();
+        D.toast(s.simpleView ? 'Простой вид включён' : 'Полный вид');
         return;
       }
 

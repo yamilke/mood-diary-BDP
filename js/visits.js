@@ -31,7 +31,8 @@
   function render(container, signal) {
     const visits = S().visits();
     let html = '<div class="view-head"><h1>Приёмы у врача</h1>' +
-      '<p class="sub">Короткая запись о приёме: что изменили в лечении, что сказал врач и что делать дальше. Сохраняется само, как только печатаешь. Всё попадает в отчёт для врача. Это не медицинский документ — обычная заметка для себя.</p></div>';
+      '<p class="sub">Что изменили в лечении и что сказал врач. Сохраняется само.</p></div>';
+    html += U.segSwitch('itogi', '#/visits');
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Записи о приёмах</span>' +
       '<span class="card-preview">' + (visits.length ? visits.length : 'пока пусто') + '</span></div>' +

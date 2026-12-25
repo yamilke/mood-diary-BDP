@@ -22,6 +22,28 @@
     if (t === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     document.documentElement.classList.toggle('big-font', !!st.largeFont);
+    document.documentElement.classList.toggle('simple-mode', !!st.simpleView);
+  };
+
+  /** Простой вид: спокойный минимум, остальное доступно в полном виде. */
+  D.isSimple = function () {
+    return !!D.store.settings().simpleView;
+  };
+
+  // какой вкладке принадлежит экран (у каждой вкладки может быть несколько режимов)
+  const TAB_OF = {
+    today: 'today', entry: 'today',
+    history: 'history',
+    triad: 'triad', chains: 'triad',
+    analysis: 'analysis', report: 'analysis', visits: 'analysis',
+    help: 'help', plan: 'help'
+  };
+
+  const TITLES = {
+    today: 'Сегодня', entry: 'Запись дня', history: 'История',
+    triad: 'Разбор дня', chains: 'Разбор ситуации', analysis: 'Итоги',
+    report: 'Отчёт для врача', visits: 'Приёмы у врача',
+    help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
   };
 
   function parseRoute() {
@@ -32,9 +54,10 @@
   }
 
   function setActiveTab(name) {
+    const tabName = TAB_OF[name] || '';
     document.querySelectorAll('.tab').forEach(t => {
       const r = t.getAttribute('data-route');
-      const active = r === name || (name === 'entry' && r === 'today');
+      const active = r === tabName;
       t.classList.toggle('is-active', active);
       if (active) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
@@ -102,11 +125,7 @@
         '<button type="button" class="btn" data-goto="#/settings">Настройки</button></div>';
     }
     window.scrollTo(0, 0);
-    document.title = ({
-      today: 'Сегодня', entry: 'Запись дня', history: 'История',
-      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', visits: 'Приёмы у врача',
-      chains: 'Разбор ситуации', help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
-    })[name] + ' · Дневник состояния';
+    document.title = (TITLES[name] || '') + ' · Дневник состояния';
   }
 
   D.rerender = render;

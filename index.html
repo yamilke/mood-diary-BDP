@@ -337,6 +337,51 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 .qscore.is-on { background: var(--accent); border-color: transparent; color: #fff; }
 .hint.auto-hint { margin: 10px 0 0; font-size: 12.5px; }
 
+/* v29: цифры 0–10 спрятаны — нажатие на само число открывает выбор */
+button.slider-val {
+  border: 0; background: transparent; padding: 0 2px; cursor: pointer;
+  font: inherit; color: var(--text); border-radius: 6px;
+}
+button.slider-val::after { content: ' ⌄'; font-size: 11px; color: var(--muted-2); }
+button.slider-val[aria-expanded="true"]::after { content: ' ⌃'; }
+button.slider-val.is-empty { color: var(--muted-2); }
+button.slider-val:active { background: var(--surface-2); }
+
+/* Мелкие свёрнутые блоки внутри карточек (энергия, аппетит, психоз) */
+.sub-more { margin: 12px 0 2px; border-top: 1px solid var(--line); padding-top: 8px; }
+.sub-more > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: var(--muted); padding: 3px 0;
+}
+.sub-more > summary::-webkit-details-marker { display: none; }
+.sub-more > summary::after { content: '＋'; margin-left: auto; font-weight: 400; color: var(--muted-2); }
+.sub-more[open] > summary::after { content: '−'; }
+
+/* Вопрос врачу — рядом с дневником, не отдельным разделом */
+.diary-q { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.diary-q:empty { display: none; }
+.diary-q .mini-btn { align-self: flex-start; }
+
+/* Переключатель режимов внутри вкладки (Итоги, Разбор, Помощь) */
+.seg {
+  display: flex; gap: 4px; margin: 0 0 12px; padding: 3px;
+  background: var(--surface-2); border-radius: 10px;
+}
+.seg-btn {
+  flex: 1 1 0; min-width: 0; padding: 7px 4px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 13px; font-weight: 600;
+  cursor: pointer; line-height: 1.2;
+}
+.seg-btn.is-on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* Простой вид: спокойный минимум */
+html.simple-mode .tab[data-route="triad"] { display: none; }
+
+/* Полный отчёт: лишние разделы свёрнуты на экране, но печатаются целиком */
+@media screen {
+  #reportBody.is-folded .rep-block.foldable { display: none; }
+}
+
 /* Подсказки первого запуска */
 .intro-card { background: var(--accent-soft); border-color: transparent; margin-bottom: 14px; }
 .intro-card .card-title { color: var(--accent-text); }
@@ -891,7 +936,7 @@ html.big-font body { zoom: 1.13; }
   html, body { background: #fff !important; }
   html.big-font body { zoom: 1; }
   body { padding: 0 !important; font-size: 11pt; line-height: 1.45; color: #111; }
-  .topbar, .tabbar, .toast, .no-print, .report-actions, .daynav, .period-chips, .report-mode, .mode-hint, .view-head { display: none !important; }
+  .topbar, .tabbar, .toast, .no-print, .report-actions, .daynav, .period-chips, .report-mode, .mode-hint, .view-head, .seg { display: none !important; }
   .view { padding: 0 !important; max-width: none !important; animation: none !important; }
   .report { border: 0 !important; border-radius: 0 !important; padding: 0 !important; box-shadow: none !important; background: #fff !important; }
   .rep-head { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 2px solid #222; }
@@ -977,15 +1022,15 @@ html.big-font body { zoom: 1.13; }
   </button>
   <button class="tab" type="button" data-route="triad">
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 3 3 8.5v7L12 21l9-5.5v-7L12 3Zm0 2.3 6.6 4L12 13.6 5.4 9.3 12 5.3ZM5 11l6 3.7v5.1l-6-3.7V11Zm8 8.8v-5.1l6-3.7v5.1l-6 3.7Z"/></svg>
-    <span>Осознание</span>
+    <span>Разбор</span>
   </button>
   <button class="tab" type="button" data-route="analysis">
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M4 20V10h3v10H4Zm6.5 0V4h3v16h-3ZM17 20v-7h3v7h-3Z"/></svg>
-    <span>Анализ</span>
+    <span>Итоги</span>
   </button>
-  <button class="tab" type="button" data-route="report">
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M6 2h8l5 5v15H6V2Zm7 1.5V8h4.5L13 3.5ZM8 11h8v1.8H8V11Zm0 3.6h8v1.8H8v-1.8Zm0 3.6h5v1.8H8v-1.8Z"/></svg>
-    <span>Отчёт</span>
+  <button class="tab" type="button" data-route="help">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 20.5S4.5 16 2.9 11.4C1.5 7.9 3.6 5 6.7 5c2 0 3.5 1 4.4 2.4.4.5.9.5 1.3 0C13.3 6 14.8 5 16.8 5c3.1 0 5.2 2.9 3.8 6.4C19 16 12 20.5 12 20.5Z"/></svg>
+    <span>Помощь</span>
   </button>
 </nav>
 
@@ -1165,8 +1210,35 @@ html.big-font body { zoom: 1.13; }
     return 'чаще ' + MOOD_DIR_SUMMARY[leaders[0]] + ' (' + bestN + ' из ' + total + ')';
   }
 
+  /** Разделы-режимы внутри одной вкладки (v29). */
+  const SEGMENTS = {
+    itogi: [
+      { route: '#/analysis', label: 'Мне' },
+      { route: '#/report', label: 'Врачу' },
+      { route: '#/visits', label: 'Приёмы' }
+    ],
+    razbor: [
+      { route: '#/triad', label: 'День' },
+      { route: '#/chains', label: 'Ситуация' }
+    ],
+    pomosh: [
+      { route: '#/help', label: 'Помощь' },
+      { route: '#/plan', label: 'План' }
+    ]
+  };
+
+  /** Переключатель режимов: один экран — несколько спокойных входов вместо отдельных вкладок. */
+  function segSwitch(kind, active) {
+    const items = SEGMENTS[kind] || [];
+    return '<nav class="seg" aria-label="Разделы">' + items.map(it =>
+      '<button type="button" class="seg-btn' + (it.route === active ? ' is-on' : '') + '"' +
+      (it.route === active ? ' aria-current="page"' : '') +
+      ' data-goto="' + it.route + '">' + esc(it.label) + '</button>').join('') + '</nav>';
+  }
+
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
+    SEGMENTS, segSwitch,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,
@@ -1556,6 +1628,7 @@ html.big-font body { zoom: 1.13; }
         reportCompact: false, // отчёт «на одну страницу»
         introDone: false,     // подсказки первого запуска закрыты
         largeFont: false,     // крупный шрифт
+        simpleView: false,    // простой вид: только главное
         triadMode: 'cbt',
         meds: []   // [{id, name, dose}]
       },
@@ -3754,7 +3827,7 @@ html.big-font body { zoom: 1.13; }
       }
     }
 
-    // психотические симптомы из «Дополнительно» — важно обсудить с врачом
+    // психотические симптомы из раздела «Состояние» — важно обсудить с врачом
     if (a.psychoticDays >= 1) {
       const dates = (a.psychotic || []).map(p => U.fmtDateShort(p.date)).join(', ');
       push('Отмечались психотические симптомы: ' + a.psychoticDays + ' ' +
@@ -3989,6 +4062,7 @@ html.big-font body { zoom: 1.13; }
     const pos = empty ? Math.round((def.min + def.max) / 2) : value;
     const pct = U.clamp((pos - def.min) / (def.max - def.min), 0, 1) * 100;
     let quick = '';
+    let valTag = 'span';
     if (quickScales.includes(path)) {
       const nums = [];
       for (let i = def.min; i <= def.max; i++) {
@@ -3996,18 +4070,20 @@ html.big-font body { zoom: 1.13; }
         nums.push('<button type="button" class="qscore' + (on ? ' is-on' : '') + '" data-quick-val="' + i +
           '" aria-label="' + U.esc(def.label) + ': ' + i + '" aria-pressed="' + on + '">' + i + '</button>');
       }
-      quick = '<div class="quick-scores" data-quick="' + path + '">' + nums.join('') + '</div>';
+      // 11 кнопок на первом экране — шум. Само число становится кнопкой: нажал — выбрал цифру.
+      valTag = 'button type="button" data-quick-toggle aria-expanded="false"';
+      quick = '<div class="quick-scores" data-quick="' + path + '" hidden>' + nums.join('') + '</div>';
     }
     return '' +
       '<div class="slider" data-slider="' + path + '">' +
       '<div class="slider-top">' +
       '<span class="slider-label">' + U.esc(def.label) + '</span>' +
-      '<span class="slider-val' + (empty ? ' is-empty' : '') + '" data-val>' + (empty ? '—' : U.num(pos, def.step < 1 ? 1 : 0)) + '</span>' +
+      '<' + valTag + ' class="slider-val' + (empty ? ' is-empty' : '') + '" data-val>' + (empty ? '—' : U.num(pos, def.step < 1 ? 1 : 0)) + '</' + (valTag === 'span' ? 'span' : 'button') + '>' +
       '</div>' +
       '<input type="range" min="' + def.min + '" max="' + def.max + '" step="' + def.step + '" value="' + pos + '" ' +
       'style="--pct:' + pct.toFixed(1) + '%" ' +
       'data-field="' + path + '" class="' + (empty ? 'is-empty' : '') + '" aria-label="' + U.esc(def.label) + '">' +
-      (quick ? '' : '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>') +
+      '<div class="slider-scale"><span>' + def.min + '</span><span>' + def.max + '</span></div>' +
       quick +
       '</div>';
   }
@@ -4075,25 +4151,25 @@ html.big-font body { zoom: 1.13; }
   }
 
   // Разделы «Дополнить день»: не стопка карточек, а компактные плитки.
+  // Шесть плиток — столько ещё удерживается в голове (Закон Миллера).
   const SECTION_TILES = [
     { id: 'mood', label: 'Настроение' },
-    { id: 'sleep', label: 'Сон' },
+    { id: 'sleep', label: 'Сон и тело' },
     { id: 'meds', label: 'Лекарства' },
     { id: 'complaints', label: 'Жалобы' },
-    { id: 'good', label: 'Хорошие моменты' },
-    { id: 'questions', label: 'Вопросы врачу' },
-    { id: 'state', label: 'Состояние' },
-    { id: 'extra', label: 'Дополнительно' }
+    { id: 'good', label: 'Хорошее' },
+    { id: 'state', label: 'Состояние' }
   ];
 
   function sectionTilesHtml() {
+    const simple = D.isSimple && D.isSimple();
+    const tiles = SECTION_TILES.filter(t => !(simple && t.id === 'state'));
     return '<div class="section-nav" data-section-nav>' +
       '<div class="section-nav-head">' +
       '<span class="section-nav-title">Дополнить день</span>' +
-      '<span class="section-nav-progress" data-day-progress><b data-progress-count>0</b> из <span data-progress-total>10</span></span>' +
       '</div>' +
       '<div class="section-tiles">' +
-      SECTION_TILES.map(t =>
+      tiles.map(t =>
         '<button type="button" class="section-tile" data-section-toggle="' + t.id + '" aria-expanded="false" aria-controls="section-' + t.id + '">' +
         '<span class="section-tile-name">' + t.label + '</span>' +
         '<span class="section-tile-meta" data-tile-meta="' + t.id + '"></span>' +
@@ -4365,34 +4441,9 @@ html.big-font body { zoom: 1.13; }
   function hasStateInfo(e) {
     const anyScore = o => !!o && typeof o === 'object' &&
       Object.keys(o).some(k => isNum(o[k]));
-    return anyScore(e.emotions) || anyScore(e.urges) ||
+    return anyScore(e.emotions) || anyScore(e.urges) || !!e.psychotic ||
       (e.urgeActs && typeof e.urgeActs === 'object' && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) ||
       (e.skillsUsed || []).some(x => String(x || '').trim());
-  }
-
-  /** Сколько разделов дня заполнено (для счётчика на «Сегодня»). */
-  function dayProgress(e) {
-    const sl = e.sleep || {};
-    const slFilled = isNum(sl.hours) || isNum(sl.quality) || isNum(sl.awakenings) ||
-      ['bed', 'wake', 'remember', 'dream'].some(k => String(sl[k] || '').trim());
-    const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
-    const checks = [
-      isNum(e.mood) || isNum(e.anxiety) || isNum(e.energy) || isNum(e.irritability),
-      (e.moodTags || []).some(x => String(x || '').trim()) || String(e.moodWhy || '').trim() !== '' ||
-        Object.keys(e.moodEffects || {}).length > 0,
-      slFilled,
-      String(e.diary || '').trim() !== '',
-      (e.meds || []).some(m => m && ['name', 'dose', 'time'].some(k => String(m[k] || '').trim())),
-      (e.complaints || []).some(x => String(x || '').trim()) || String(e.anxietyWhy || '').trim() !== '' ||
-        Object.keys(details).some(k => String(details[k] || '').trim()),
-      (e.good || []).some(x => String(typeof x === 'string' ? x : (x && x.text) || '').trim()),
-      (e.questions || []).some(x => String(x || '').trim()),
-      hasStateInfo(e),
-      String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
-        !!e.psychotic || String(e.psychoticNote || '').trim() !== '' ||
-        String(e.psychoticDuration || '').trim() !== '' || !!e.psychoticNight
-    ];
-    return { count: checks.filter(Boolean).length, total: checks.length };
   }
 
   function clearRangeUi(el) {
@@ -4404,22 +4455,6 @@ html.big-font body { zoom: 1.13; }
       valEl.textContent = '—';
       valEl.classList.add('is-empty');
     }
-  }
-
-  function updateProgress(container, e) {
-    const box = container.querySelector('[data-day-progress]');
-    if (!box) return;
-    const p = dayProgress(e);
-    const pct = Math.round(p.count / p.total * 100);
-    const cnt = box.querySelector('[data-progress-count]');
-    if (cnt) cnt.textContent = String(p.count);
-    const tot = box.querySelector('[data-progress-total]');
-    if (tot) tot.textContent = String(p.total);
-    const pctEl = box.querySelector('[data-progress-pct]');
-    if (pctEl) pctEl.textContent = pct + '%';
-    const fill = box.querySelector('[data-progress-fill]');
-    if (fill) fill.style.width = pct + '%';
-    box.classList.toggle('is-full', p.count === p.total);
   }
 
   /* ---------- рендер ---------- */
@@ -4435,8 +4470,6 @@ html.big-font body { zoom: 1.13; }
     const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
     const moodPreview = moodPreviewOf(e, trim);
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
-    const extraPreview = [e.energy != null ? 'энергия ' + e.energy : '', e.panic ? 'паника' : '',
-      e.psychotic ? 'психотические симптомы' : ''].filter(Boolean).join(' · ');
     const statePreview = [
       (e.skillsUsed || []).length ? 'навыки: ' + e.skillsUsed.length : '',
       hasStateInfo(e) ? 'эмоции и порывы' : ''
@@ -4446,7 +4479,6 @@ html.big-font body { zoom: 1.13; }
     const goodPreview = e.good.filter(Boolean).length
       ? (e.goodStarred && e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim(e.good.filter(Boolean)[0], 26)
       : '';
-    const qPreview = e.questions.filter(Boolean).length ? e.questions.filter(Boolean).length + ' шт.' : '';
 
     const entryCount = Object.keys(S().state.entries || {}).length;
     const showIntro = isToday && !S().settings().introDone && entryCount < 3;
@@ -4469,7 +4501,7 @@ html.big-font body { zoom: 1.13; }
       (showIntro
         ? '<div class="card intro-card"><div class="card-head"><span class="card-title">С чего начать</span></div>' +
           '<div class="card-body"><ul class="intro-list">' +
-          '<li>Оцени настроение и тревогу от 0 до 10 — нажми цифру или подвинь ползунок.</li>' +
+          '<li>Оцени настроение и тревогу — подвинь ползунок или нажми «Точная оценка» и выбери цифру.</li>' +
           '<li>Ниже запиши мысль в дневник или открой нужный раздел плиткой. Обязательных полей нет.</li>' +
           '<li>Всё сохраняется само на этом телефоне. Отчёт для врача — во вкладке «Отчёт».</li>' +
           '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
@@ -4486,8 +4518,6 @@ html.big-font body { zoom: 1.13; }
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
-      '<button type="button" class="quick-link" data-goto="#/chains">Разбор ситуации</button>' +
-      '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>' +
 
       '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +
@@ -4498,27 +4528,36 @@ html.big-font body { zoom: 1.13; }
       '<div class="card-body">' +
       sliderHtml('mood', e.mood) +
       sliderHtml('anxiety', e.anxiety) +
+      (D.isSimple && D.isSimple() ? '' :
+        '<details class="sub-more" data-sub-more>' +
+        '<summary>Энергия и раздражительность</summary>' +
+        sliderHtml('energy', e.energy) +
+        sliderHtml('irritability', e.irritability) +
+        '</details>') +
       '</div></div>' +
 
       '<div class="card card-static diary-card">' +
       '<div class="card-head"><span class="card-title">Дневник</span></div>' +
       '<div class="card-body">' +
-      textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 3) +
+      textarea('diary', e.diary, 'Мысли, события, что тревожит, что помогло…', 2) +
+      '<div class="diary-q">' +
+      '<div data-list="questions">' + (e.questions.length
+        ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
+      '<button type="button" class="mini-btn" data-add="questions">+ вопрос врачу</button>' +
+      '</div>' +
       '</div></div>' +
 
       sectionTilesHtml() +
 
-      section('mood', 'Настроение и что повлияло', moodPreview,
+      section('mood', 'Настроение', moodPreview,
         chipGroup('moodTags', tagOptionsWith('moodTags', e.moodTags), e.moodTags, { limit: 8 }) +
         chipAddHtml('moodTags') +
         '<div data-mood-effects>' + moodEffectsHtml(e.moodTags, e.moodEffects) + '</div>' +
         '<div class="q">Общее за день</div>' +
-        '<p class="hint guide-hint">Мягкие вопросы: что случилось? что ты почувствовал(а)? что помогло бы?</p>' +
-        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2) +
-        '<p class="hint">Общий текст дня: в «Анализе» и отчёте он показывается отдельно, а не под каждой темой.</p>',
+        textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2),
         false) +
 
-      section('sleep', 'Сон', sleepPreview,
+      section('sleep', 'Сон и тело', sleepPreview,
         copyBtn('sleep', prevSleepDate) +
         sliderHtml('sleep.hours', e.sleep.hours) +
         '<div class="row-line">' +
@@ -4530,7 +4569,15 @@ html.big-font body { zoom: 1.13; }
         sliderHtml('sleep.quality', e.sleep.quality) +
         '<div class="q">Помнишь сон?</div>' +
         chipGroup('sleep.remember', D.data.dreamMemory, e.sleep.remember ? [e.sleep.remember] : [], { single: true, small: true }) +
-        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3),
+        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3) +
+        '<details class="sub-more">' +
+        '<summary>Аппетит и паника</summary>' +
+        '<div class="q">Аппетит</div>' +
+        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
+        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
+        '<span>Был панический эпизод</span></label>' +
+        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
+        '</details>',
         false) +
 
       section('meds', 'Лекарства', medPreview,
@@ -4540,7 +4587,7 @@ html.big-font body { zoom: 1.13; }
         false) +
 
       section('complaints', 'Жалобы', complaintsPreview,
-        '<p class="hint">Отметь, что беспокоит, и коротко допиши, что именно. Алгоритм учитывает выбранные темы и слова из пояснений.</p>' +
+        '<p class="hint">Отметь, что беспокоит, и коротко допиши что именно.</p>' +
         chipGroup('complaints', tagOptionsWith('complaints', e.complaints), e.complaints, { limit: 10 }) +
         chipAddHtml('complaints') +
         '<div class="complaint-followups" data-complaint-notes>' + complaintNotesHtml(e.complaints, e.complaintDetails) + '</div>' +
@@ -4549,50 +4596,36 @@ html.big-font body { zoom: 1.13; }
         false) +
 
       section('good', 'Хорошие моменты', goodPreview,
-        '<p class="hint">Даже мелочи: прогулка, вкусная еда, разговор, что-то получилось. Нажми ★ у особенно важного — оно попадёт в отчёт первым.</p>' +
+        '<p class="hint">Даже мелочи. ★ — особенно важное, оно попадёт в отчёт первым.</p>' +
         '<div data-list="good">' + (e.good.length
           ? e.good.map(g => goodRowHtml(g, (e.goodStarred || []).includes(g))).join('') : '') + '</div>' +
         '<button type="button" class="add-btn" data-add="good">+ Добавить</button>',
         false) +
 
-      section('questions', 'Вопросы к врачу', qPreview,
-        '<p class="hint">Что спросить на приёме. Автоматические вопросы появятся во вкладке «Анализ».</p>' +
-        '<div data-list="questions">' + (e.questions.length ? e.questions.map(q => textRowHtml('questions', q, 'Вопрос врачу')).join('') : '') + '</div>' +
-        '<button type="button" class="add-btn" data-add="questions">+ Добавить вопрос</button>',
-        false) +
-
-      section('state', 'Состояние и навыки', statePreview,
+      section('state', 'Состояние', statePreview,
         '<div class="q">Эмоции сегодня</div>' +
-        '<p class="hint">0 — нет, 5 — очень сильно. Это не оценка тебя, а наблюдение, чтобы видеть картину целиком.</p>' +
+        '<p class="hint">0 — нет, 5 — очень сильно. Это наблюдение, а не оценка тебя.</p>' +
         score05Html('emotions', D.data.emotions, e.emotions) +
         '<div class="q">Порывы</div>' +
-        '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный. Если было действие — отметь это ниже.</p>' +
+        '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный.</p>' +
         score05Html('urges', D.data.urges, e.urges) +
         urgeActsHtml(e.urgeActs) +
         '<div class="q">Что помогло сегодня</div>' +
-        '<p class="hint">Отметь навыки, которые использовал(а), даже если помогло немного. Так будет видно, что подходит именно тебе.</p>' +
+        '<p class="hint">Даже если помогло немного — отметь.</p>' +
         chipGroup('skillsUsed', D.data.dbtSkills, e.skillsUsed, { small: true }) +
-        '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
-        false) +
-
-      section('extra', 'Дополнительно', extraPreview,
-        sliderHtml('energy', e.energy) +
-        sliderHtml('irritability', e.irritability) +
-        '<div class="q">Аппетит</div>' +
-        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
-        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
-        '<span>Был панический эпизод</span></label>' +
-        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
+        '<details class="sub-more">' +
+        '<summary>Психотические симптомы</summary>' +
         '<label class="checkline"><input type="checkbox" data-field="psychotic"' + (e.psychotic ? ' checked' : '') + '>' +
         '<span>Были психотические симптомы</span></label>' +
         '<div class="psychotic-when" data-psychotic-when' + (e.psychotic ? '' : ' hidden') + '>' +
         '<p class="hint">Голоса, видения, бред, ощущение слежки или воздействия.</p>' +
-        textarea('psychoticNote', e.psychoticNote, 'Когда и что именно? Например: 12 декабря вечером слышал(а) голоса', 2) +
+        textarea('psychoticNote', e.psychoticNote, 'Когда и что именно?', 2) +
         '<div class="q">Сколько длилось</div>' +
         chipGroup('psychoticDuration', D.data.psychoticDurations, e.psychoticDuration ? [e.psychoticDuration] : [], { single: true, small: true }) +
         '<label class="checkline psychotic-night"><input type="checkbox" data-field="psychoticNight"' + (e.psychoticNight ? ' checked' : '') + '>' +
         '<span>Было ночью или без сна</span></label>' +
-        '</div>',
+        '</div></details>' +
+        '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
         false);
 
     container.innerHTML = html;
@@ -4739,18 +4772,16 @@ html.big-font body { zoom: 1.13; }
     const hasText = v => String(v || '').trim() !== '';
     set('mood', cnt((e.moodTags || []).length) || (hasText(e.moodWhy) ? 'есть' : ''));
     const sl = e.sleep || {};
+    const body = hasText(e.appetite) || e.panic || hasText(e.panicNote);
     set('sleep', isNum(sl.hours) ? U.num(sl.hours) + ' ч' :
-      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember)) ? 'есть' : '');
+      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember) || body) ? 'есть' : '');
     set('meds', cnt((e.meds || []).filter(m => m && ['name', 'dose', 'time'].some(k => hasText(m[k]))).length));
     const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
     set('complaints', cnt((e.complaints || []).length) ||
       (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
     set('good', cnt((e.good || []).filter(Boolean).length));
-    set('questions', cnt((e.questions || []).filter(Boolean).length));
-    set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length : (hasStateInfo(e) ? 'есть' : ''));
-    const extra = isNum(e.energy) || isNum(e.irritability) || hasText(e.appetite) || e.panic || e.psychotic ||
-      hasText(e.panicNote) || hasText(e.psychoticNote);
-    set('extra', extra ? 'есть' : '');
+    set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length :
+      (hasStateInfo(e) || e.psychotic ? 'есть' : ''));
   }
 
   function updatePreviews(container, date) {
@@ -4768,18 +4799,11 @@ html.big-font body { zoom: 1.13; }
     set('good', e.good.length
       ? (e.goodStarred.length ? '★ ' + e.goodStarred.length + ' · ' : '') + trim((e.goodStarred[0] || e.good[0]), 26)
       : '');
-    set('questions', e.questions.length ? e.questions.length + ' ' + U.plural(e.questions.length, 'вопрос', 'вопроса', 'вопросов') : '');
-    set('extra', [
-      e.energy != null ? 'энергия ' + e.energy : '',
-      e.panic ? 'паника' : '',
-      e.psychotic ? 'психотические симптомы' : ''
-    ].filter(Boolean).join(' · '));
     const stateBits = [];
     if ((e.skillsUsed || []).length) stateBits.push('навыки: ' + e.skillsUsed.length);
     const urgeMax = Object.values(e.urges || {}).filter(isNum).reduce((m, v) => Math.max(m, v), -1);
     if (urgeMax >= 0) stateBits.push('порывы до ' + urgeMax + '/5');
     set('state', stateBits.join(' · '));
-    updateProgress(container, e);
     updateTileMeta(container, e);
   }
 
@@ -4885,6 +4909,11 @@ html.big-font body { zoom: 1.13; }
 
     container.addEventListener('input', onInput, opts);
     container.addEventListener('change', onInput, opts);
+    // дневник: две строки «на глаз», при фокусе раскрывается
+    container.addEventListener('focusin', ev => {
+      const ta = ev.target;
+      if (ta.matches && ta.matches('textarea[data-field="diary"]') && ta.rows < 6) ta.rows = 6;
+    }, opts);
     container.addEventListener('keydown', ev => {
       if (ev.key !== 'Enter') return;
       if (ev.target.matches('[data-chip-new]')) {
@@ -5010,6 +5039,17 @@ html.big-font body { zoom: 1.13; }
           D.toast(added ? 'Добавлено лекарств: ' + added : 'Все лекарства из прошлой записи уже есть');
           return;
         }
+        return;
+      }
+
+      // кнопки 0–10 спрятаны за числом: нажал на оценку — выбираешь цифру
+      const quickToggle = ev.target.closest('[data-quick-toggle]');
+      if (quickToggle) {
+        const wrap = quickToggle.closest('[data-slider]');
+        const box = wrap && wrap.querySelector('[data-quick]');
+        if (!box) return;
+        box.hidden = !box.hidden;
+        quickToggle.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
         return;
       }
 
@@ -5382,7 +5422,7 @@ html.big-font body { zoom: 1.13; }
     add('Вопросы врачу', joinList(e.questions));
     add('Лекарства', (e.meds || []).map(m => [m.name, m.dose, m.time].filter(Boolean).join(' ')).filter(Boolean).join('; '));
     add('Сон', [e.sleep && e.sleep.dream, e.sleep && e.sleep.remember].filter(Boolean).join('. '));
-    add('Дополнительно', [e.panicNote, e.psychoticNote, e.psychoticDuration, e.appetite].filter(Boolean).join('; '));
+    add('Состояние', [e.panicNote, e.psychoticNote, e.psychoticDuration, e.appetite].filter(Boolean).join('; '));
     add('Осознание', triadText(e.triad));
     return fields;
   }
@@ -5516,10 +5556,6 @@ html.big-font body { zoom: 1.13; }
 
     let html = '<div class="view-head"><h1>История</h1>' +
       '<p class="sub">' + (dates.length ? 'Записей: ' + dates.length : 'Пока пусто') + '</p></div>';
-
-    html += '<div class="quick-links">' +
-      '<button type="button" class="quick-link" data-goto="#/visits">Приёмы у врача</button>' +
-      '</div>';
 
     // переход к произвольной дате
     html += '<div class="card jump-card"><label class="field"><span>Открыть день</span>' +
@@ -6019,9 +6055,11 @@ html.big-font body { zoom: 1.13; }
 
   function renderAnalysis(container, signal) {
     const a = D.analyze.period(currentPeriod());
+    const simple = !!(D.isSimple && D.isSimple());
 
-    let html = '<div class="view-head"><h1>Анализ</h1>' +
-      '<p class="sub">Всё считается на телефоне. Это не диагноз и не медицинский совет.</p></div>';
+    let html = '<div class="view-head"><h1>Итоги</h1>' +
+      '<p class="sub">Наблюдения из записей на телефоне. Это не диагноз и не медицинский совет.</p></div>';
+    html += U.segSwitch('itogi', '#/analysis');
     html += periodChips();
 
     if (a.n === 0) {
@@ -6045,38 +6083,38 @@ html.big-font body { zoom: 1.13; }
       stat('Записей', a.n, ' ' + U.plural(a.n, 'день', 'дня', 'дней'), '') +
       '</div>';
 
-    if (a.psychoticDays) {
+    if (a.psychoticDays && !simple) {
       html += '<div class="card"><div class="card-head"><span class="card-title">Психотические симптомы</span>' +
         '<span class="card-preview">' + a.psychoticDays + ' ' + U.plural(a.psychoticDays, 'день', 'дня', 'дней') + '</span></div>' +
         '<div class="card-body">' + psychoticHtml(a.psychotic) +
-        '<p class="hint">Отмечено тобой в разделе «Дополнительно» — обязательно расскажи врачу.</p></div></div>';
+        '<p class="hint">Отмечено тобой в разделе «Состояние» — обязательно расскажи врачу.</p></div></div>';
     }
 
     const emoHtml = emotionsHtml(a.emotions);
     const urgeHtml = urgesHtml(a.urges);
-    if (emoHtml || urgeHtml) {
+    if (!simple && (emoHtml || urgeHtml)) {
       html += '<details class="card"><summary><span class="card-title">Состояние: эмоции и порывы</span>' +
         '<span class="card-preview">' + (a.urgeDays ? a.urgeDays + ' дн. с порывами' : '0–5') + '</span></summary>' +
         '<div class="card-body">' +
         (emoHtml ? '<div class="q">Эмоции в среднем</div>' + emoHtml : '') +
         (urgeHtml ? '<div class="q">Порывы</div>' + urgeHtml : '') +
-        '<p class="hint">Это твои собственные оценки от 0 до 5, а не диагноз. Сильные порывы и действия — важная информация для врача; о них стоит сказать прямо.</p>' +
+        '<p class="hint">Твои оценки от 0 до 5, не диагноз. О сильных порывах и действиях стоит сказать врачу прямо.</p>' +
         '</div></details>';
     }
 
-    if (a.skillsUsed && a.skillsUsed.length) {
+    if (!simple && a.skillsUsed && a.skillsUsed.length) {
       html += '<details class="card"><summary><span class="card-title">Навыки, которые помогали</span>' +
         '<span class="card-preview">' + a.skillsUsed.length + '</span></summary>' +
         '<div class="card-body">' + skillsUsedHtml(a.skillsUsed) +
-        '<p class="hint">То, что ты отмечал(а) в разделе «Состояние». Даже небольшая помощь считается — это твои рабочие способы.</p></div></details>';
+        '<p class="hint">Отмечено тобой в разделе «Состояние».</p></div></details>';
     }
 
-    if (a.chains && a.chains.length) {
+    if (!simple && a.chains && a.chains.length) {
       html += '<details class="card"><summary><span class="card-title">Разборы ситуаций</span>' +
         '<span class="card-preview">' + a.chains.length + '</span></summary>' +
         '<div class="card-body">' + chainsHtml(a.chains) +
         '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button>' +
-        '<p class="hint">Разбор по шагам: что было, что думал(а) и чувствовал(а), что сделал(а) и что попробовать в следующий раз.</p></div></details>';
+        '<p class="hint">Что было, что думал(а), что сделал(а) и что попробовать дальше.</p></div></details>';
     }
 
     const linksAll = (a.linkItems && a.linkItems.length) ? a.linkItems : ((a.links || []).map(text => ({ text, dates: [] })));
@@ -6084,7 +6122,7 @@ html.big-font body { zoom: 1.13; }
     html += '<div class="card" data-more-group="links"><div class="card-head"><span class="card-title">Возможные связи</span></div>' +
       '<div class="card-body">' + linkItemsHtml(a, 2) +
       (linkHidden ? moreBtn('Показать ещё ' + linkHidden) : '') +
-      '<p class="hint">Нажми на дату — откроется запись этого дня.</p></div></div>';
+      '<p class="hint">Нажми на дату — откроется запись дня.</p></div></div>';
 
     const doseChangesAll = [];
     for (const m of a.meds) {
@@ -6117,7 +6155,7 @@ html.big-font body { zoom: 1.13; }
     html += '<div class="card" data-more-group="questions"><div class="card-head"><span class="card-title">Вопросы к врачу</span>' +
       '<span class="card-preview">' + (a.questions.length + (a.diaryQuestions ? a.diaryQuestions.length : 0)) + '</span></div><div class="card-body">';
     if (!a.questions.length && !(a.diaryQuestions && a.diaryQuestions.length)) {
-      html += '<p class="hint">Пока нет вопросов. Они появятся из данных, а свои можно добавить в записи дня.</p>';
+      html += '<p class="hint">Пока нет вопросов. Свои можно добавить на «Сегодня» — под дневником.</p>';
     } else {
       if (a.questions.length) {
         html += '<ul class="q-list">' + a.questions.map((q, i) => {
@@ -6349,8 +6387,9 @@ html.big-font body { zoom: 1.13; }
     const s = D.store.settings();
     const compact = isCompact();
 
-    let html = '<div class="view-head"><h1>Отчёт для врача</h1>' +
-      '<p class="sub">' + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</p></div>';
+    let html = '<div class="view-head"><h1>Итоги</h1>' +
+      '<p class="sub">Отчёт для врача · ' + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</p></div>';
+    html += U.segSwitch('itogi', '#/report');
     html += periodChips();
 
     if (a.n === 0) {
@@ -6374,6 +6413,7 @@ html.big-font body { zoom: 1.13; }
       '<button type="button" class="btn primary" id="btnPrint">Печать / PDF</button>' +
       '<button type="button" class="btn" id="btnShare">Поделиться</button>' +
       '<button type="button" class="btn" id="btnCopy">Копировать</button>' +
+      '<button type="button" class="btn" id="btnFold">Показать все разделы</button>' +
       '<button type="button" class="btn" data-goto="#/visits">Приёмы у врача</button>' +
       '</div>';
 
@@ -6540,8 +6580,23 @@ html.big-font body { zoom: 1.13; }
     html += '</div>'; // report
 
     container.innerHTML = html;
+    // на экране показываем главное, остальное — по кнопке (в PDF и на печати попадает всё)
+    foldReport(container);
     D._lastAnalysis = a;
     bind(container, signal);
+  }
+
+  /** Свернуть длинные разделы отчёта: на экране видно главное, печать не меняется. */
+  function foldReport(container) {
+    const body = container.querySelector('#reportBody');
+    if (!body) return;
+    const blocks = Array.from(body.querySelectorAll(':scope > .rep-block'));
+    if (blocks.length < 5) return;
+    const last = blocks[blocks.length - 1];
+    blocks.forEach((b, i) => {
+      if (i >= 4 && b !== last) b.classList.add('foldable');
+    });
+    body.classList.add('is-folded');
   }
 
   /* ---------- текстовый экспорт ---------- */
@@ -6823,6 +6878,14 @@ html.big-font body { zoom: 1.13; }
         return;
       }
 
+      if (ev.target.closest('#btnFold')) {
+        const body = container.querySelector('#reportBody');
+        if (!body) return;
+        const folded = body.classList.toggle('is-folded');
+        ev.target.closest('#btnFold').textContent = folded ? 'Показать все разделы' : 'Свернуть разделы';
+        return;
+      }
+
       if (ev.target.closest('#btnPrint')) {
         window.print();
         return;
@@ -6886,7 +6949,8 @@ html.big-font body { zoom: 1.13; }
   function render(container, signal) {
     const visits = S().visits();
     let html = '<div class="view-head"><h1>Приёмы у врача</h1>' +
-      '<p class="sub">Короткая запись о приёме: что изменили в лечении, что сказал врач и что делать дальше. Сохраняется само, как только печатаешь. Всё попадает в отчёт для врача. Это не медицинский документ — обычная заметка для себя.</p></div>';
+      '<p class="sub">Что изменили в лечении и что сказал врач. Сохраняется само.</p></div>';
+    html += U.segSwitch('itogi', '#/visits');
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Записи о приёмах</span>' +
       '<span class="card-preview">' + (visits.length ? visits.length : 'пока пусто') + '</span></div>' +
@@ -7041,7 +7105,8 @@ html.big-font body { zoom: 1.13; }
     const chains = S().chains ? S().chains() : [];
 
     let html = '<div class="view-head"><h1>Разбор ситуации</h1>' +
-      '<p class="sub">Когда что-то сильно накрыло — разбери по шагам, что привело к этому и что можно изменить в следующий раз.</p></div>';
+      '<p class="sub">Что привело к этому и что можно изменить в следующий раз.</p></div>';
+    html += U.segSwitch('razbor', '#/chains');
 
     html += '<div class="card chain-intro"><div class="card-body">' +
       '<p class="hint">Это не самокритика и не «доказательство, что со мной что-то не так». У любой ситуации есть цепочка: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия. Мы ищем звенья, на которые можно повлиять, и один навык, который стоит попробовать.</p>' +
@@ -7216,11 +7281,12 @@ html.big-font body { zoom: 1.13; }
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>План на трудный момент</h1>' +
-      '<p class="sub">Это план безопасности: заполни заранее, пока относительно спокойно. В трудный момент открой «Стало тяжело» — там будут твои слова, навыки, дыхание и контакты.</p></div>';
+      '<p class="sub">План безопасности: заполни заранее, пока спокойно. В трудный момент открой его на экране «Стало тяжело».</p></div>';
+
+    html += U.segSwitch('pomosh', '#/plan');
 
     html += '<div class="btn-col plan-top">' +
       '<button type="button" class="btn primary" data-goto="#/help">Стало тяжело — открыть помощь</button>' +
-      '<button type="button" class="btn" data-goto="#/chains">Разбор ситуации</button>' +
       '</div>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">1. Ранние признаки</span>' +
@@ -7645,7 +7711,8 @@ html.big-font body { zoom: 1.13; }
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>Стало тяжело</h1>' +
-      '<p class="sub">Ты не один(а). Дыши медленнее, чем хочется. Это не лечение и не замена врачу — просто опора на несколько минут.</p></div>';
+      '<p class="sub">Ты не один(а). Дыши медленнее, чем хочется. Это не замена врачу.</p></div>';
+    html += U.segSwitch('pomosh', '#/help');
 
     html += '<div class="card help-sos"><div class="card-body">' +
       '<div class="help-sos-row">' +
@@ -7684,17 +7751,16 @@ html.big-font body { zoom: 1.13; }
       '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
       '</div></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Навыки: что можно попробовать</span>' +
-      '<span class="card-preview">' + SKILLS.length + ' · нажми, чтобы открыть</span></div>' +
+    html += '<details class="card"><summary><span class="card-title">Навыки: что можно попробовать</span>' +
+      '<span class="card-preview">' + SKILLS.length + ' · открой нужный</span></summary>' +
       '<div class="card-body">' +
-      '<p class="hint">Это навыки из ДБТ — их можно пробовать по одному. Не обязательно делать «правильно»: подойдёт то, что чуть-чуть легче.</p>' +
+      '<p class="hint">Пробуй по одному. Не обязательно делать «правильно» — подойдёт то, что чуть легче.</p>' +
       skillsHtml() +
-      '<p class="hint">Если после навыка не стало легче — это не провал. Попробуй другой или позвони близкому.</p>' +
-      '</div></div>';
+      '</div></details>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Мой план</span>' +
-      '<span class="card-preview">' + (planHasContent(plan) ? 'план безопасности' : 'пока пусто') + '</span></div>' +
-      '<div class="card-body">' + planHtml(plan) + '</div></div>';
+    html += '<details class="card"><summary><span class="card-title">Мой план</span>' +
+      '<span class="card-preview">' + (planHasContent(plan) ? 'план безопасности' : 'пока пусто') + '</span></summary>' +
+      '<div class="card-body">' + planHtml(plan) + '</div></details>';
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Мои фразы</span>' +
       '<span class="card-preview" data-phrase-count>' + (plan.phrases.length ? plan.phrases.length : 'пока нет') + '</span></div>' +
@@ -7705,15 +7771,9 @@ html.big-font body { zoom: 1.13; }
       '<button type="button" class="btn primary" data-phrase-add>Добавить</button></div>' +
       '</div></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Мои опоры</span>' +
-      '<span class="card-preview">из твоих записей</span></div>' +
-      '<div class="card-body">' + supportsHtml() + '</div></div>';
-
-    html += '<div class="btn-col help-bottom">' +
-      '<button type="button" class="btn" data-goto="#/chains">Разбор ситуации</button>' +
-      '<button type="button" class="btn" data-goto="#/plan">План на трудный момент</button>' +
-      '<button type="button" class="btn" data-goto="#/today">Вернуться к дню</button>' +
-      '</div>';
+    html += '<details class="card"><summary><span class="card-title">Мои опоры</span>' +
+      '<span class="card-preview">из твоих записей</span></summary>' +
+      '<div class="card-body">' + supportsHtml() + '</div></details>';
 
     html += '<p class="hint help-note">Это не лечение и не заменяет врача. Если тяжело долго или есть мысли о смерти — скажи близкому или врачу; при непосредственной опасности звони 112.</p>';
 
@@ -8094,8 +8154,9 @@ html.big-font body { zoom: 1.13; }
     }).join('');
 
     const html = '' +
-      '<div class="view-head"><h1>Осознание</h1>' +
-      '<p class="sub">Триада КПТ или АСТ: заметить, что было в мыслях и чувствах, какой был поступок и что можно изменить. Это не диагноз и не медицинский совет.</p></div>' +
+      '<div class="view-head"><h1>Разбор дня</h1>' +
+      '<p class="sub">Триада КПТ или АСТ: мысли, чувства, поступок. Это не диагноз.</p></div>' +
+      U.segSwitch('razbor', '#/triad') +
 
       '<div class="daynav">' +
       '<button type="button" class="nav-btn" data-goto="#/triad/' + prev + '" aria-label="Предыдущий день">‹</button>' +
@@ -8324,16 +8385,16 @@ html.big-font body { zoom: 1.13; }
   function render(container, signal) {
     const s = D.store.settings();
     const meds = s.meds || [];
+    const simple = !!s.simpleView;
 
     let html = '<div class="view-head"><h1>Настройки</h1></div>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Как к тебе обращаться</span></div>' +
-      '<div class="card-body"><input class="inp" id="setName" placeholder="Имя (для отчёта)" value="' + U.esc(s.name) + '">' +
-      '<p class="hint">Появится в шапке отчёта для врача.</p></div></div>';
-
-    html += '<div class="card"><div class="card-head"><span class="card-title">Мои лекарства</span>' +
-      '<span class="card-preview">' + meds.length + '</span></div><div class="card-body">' +
-      '<p class="hint">Список для быстрого выбора при заполнении дня.</p>' +
+    /* --- Лечение: лекарства, приёмы, план, разбор --- */
+    html += '<details class="card"><summary><span class="card-title">Лечение</span>' +
+      '<span class="card-preview">' + (meds.length ? 'лекарств: ' + meds.length : 'лекарства и приёмы') + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="learn-section"><div class="q-sub">Мои лекарства</div>' +
+      '<p class="hint">Список для быстрого выбора в записи дня.</p>' +
       '<div id="medListEdit">' + meds.map(m =>
         '<div class="row-line" data-med-id="' + U.esc(m.id) + '">' +
         '<input class="inp" data-med-name value="' + U.esc(m.name) + '" placeholder="Название">' +
@@ -8341,34 +8402,59 @@ html.big-font body { zoom: 1.13; }
         '<button type="button" class="row-del" data-del-med aria-label="Удалить">' +
         '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg></button>' +
         '</div>').join('') + '</div>' +
-      '<button type="button" class="add-btn" id="addMed">+ Добавить лекарство</button></div></div>';
+      '<button type="button" class="add-btn" id="addMed">+ Добавить лекарство</button></div>' +
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Приёмы у врача</span>' +
-      '<span class="card-preview">' + D.store.visits().length + '</span></div><div class="card-body">' +
-      '<p class="hint">Что изменили в лечении и что сказал врач — чтобы не забыть к следующему приёму.</p>' +
-      '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы у врача</button></div></div>';
+      '<div class="learn-section"><div class="q-sub">Приёмы у врача</div>' +
+      '<p class="hint">Записей: ' + D.store.visits().length + '. Что изменили в лечении и что сказал врач.</p>' +
+      '<button type="button" class="btn" data-goto="#/visits">Открыть приёмы</button></div>' +
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Разбор ситуации</span>' +
-      '<span class="card-preview">' + D.store.chains().length + '</span></div><div class="card-body">' +
-      '<p class="hint">Пошаговый разбор: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия → навык. Без самокритики — ищем, на что можно повлиять.</p>' +
-      '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div></div>';
+      '<div class="learn-section"><div class="q-sub">План на трудный момент</div>' +
+      '<p class="hint">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'Заполнен.' : 'Пока пусто.') +
+      ' Признаки кризиса, шаги, люди и контакты. Виден на «Стало тяжело» и в отчёте врачу.</p>' +
+      '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div>' +
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">План на трудный момент</span>' +
-      '<span class="card-preview">' + (D.data && D.data.planHasContent && D.data.planHasContent(D.store.plan()) ? 'заполнен' : 'пока пусто') +
-      '</span></div><div class="card-body">' +
-      '<p class="hint">План безопасности: признаки кризиса, шаги, люди и места, ограничение доступа к средствам, ради чего остаться, контакты. Показывается на экране «Стало тяжело» и попадает в отчёт врачу.</p>' +
-      '<button type="button" class="btn" data-goto="#/plan">Открыть план</button></div></div>';
+      (simple ? '' :
+        '<div class="learn-section"><div class="q-sub">Разбор ситуации</div>' +
+        '<p class="hint">Разборов: ' + D.store.chains().length + '. Событие → мысли → эмоции → порыв → навык.</p>' +
+        '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div>') +
+      '</div></details>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Оформление</span></div>' +
-      '<div class="card-body"><div class="chips" data-theme-group>' +
+    /* --- Данные --- */
+    html += '<details class="card"><summary><span class="card-title">Данные и бэкап</span>' +
+      '<span class="card-preview">записей: ' + D.store.count() + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="learn-section"><div class="q-sub">Как к тебе обращаться</div>' +
+      '<input class="inp" id="setName" placeholder="Имя (для отчёта)" value="' + U.esc(s.name) + '">' +
+      '<p class="hint">Появится в шапке отчёта врачу.</p></div>' +
+      '<div class="learn-section"><div class="q-sub">Резервная копия</div>' +
+      '<p class="hint">Всё хранится только на этом телефоне. Перед сменой устройства или очисткой Safari сделай бэкап.</p>' +
+      '<div class="btn-col">' +
+      '<button type="button" class="btn" id="btnBackup">Скачать бэкап (.json)</button>' +
+      '<button type="button" class="btn" id="btnCsv">Скачать таблицу (.csv)</button>' +
+      '<label class="btn file-btn">Загрузить бэкап<input type="file" id="fileImport" accept="application/json,.json" hidden></label>' +
+      '<button type="button" class="btn danger" id="btnClear">Удалить все данные</button>' +
+      '</div></div></div></details>';
+
+    /* --- Вид --- */
+    const themeName = ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная' })[s.theme || 'auto'];
+    html += '<details class="card"><summary><span class="card-title">Вид</span>' +
+      '<span class="card-preview">' + themeName + (s.largeFont ? ' · крупный шрифт' : '') + (simple ? ' · простой' : '') + '</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="chips" data-theme-group>' +
       ['auto', 'light', 'dark'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
         '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
       '</div><div class="q">Размер текста</div><div class="chips" data-font-group>' +
       [[false, 'Обычный'], [true, 'Крупный']].map(([val, label]) =>
         '<button type="button" class="chip' + (!!s.largeFont === val ? ' is-on' : '') +
         '" data-large-font="' + (val ? '1' : '0') + '">' + label + '</button>').join('') +
-      '</div></div></div>';
+      '</div><div class="q">Сколько показывать</div><div class="chips" data-simple-group>' +
+      [[false, 'Полный'], [true, 'Простой']].map(([val, label]) =>
+        '<button type="button" class="chip' + (simple === val ? ' is-on' : '') +
+        '" data-simple-view="' + (val ? '1' : '0') + '">' + label + '</button>').join('') +
+      '</div><p class="hint">Простой вид убирает разбор, эмоции и психоз — остаются день, история, итоги и помощь.</p>' +
+      '</div></details>';
 
+    /* --- Алгоритм --- */
     const learn = D.store.learning();
     const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
     const hiddenTagCount = ['moodTags', 'complaints']
@@ -8378,7 +8464,7 @@ html.big-font body { zoom: 1.13; }
     html += '<details class="card"><summary><span class="card-title">Настройка алгоритма</span>' +
       '<span class="card-preview">' + (learnCount ? 'изменено: ' + learnCount : 'авто') + '</span></summary>' +
       '<div class="card-body">' +
-      '<p class="hint">Алгоритм подстраивается под тебя локально: можно добавить свои слова-синонимы, отключить лишние симптомы и скрыть ненужные вопросы. Всё хранится только на телефоне и попадает в бэкап.</p>' +
+      '<p class="hint">Алгоритм подстраивается под тебя локально: свои слова-синонимы, отключённые симптомы, скрытые вопросы. Всё в бэкапе.</p>' +
       '<div class="learn-section"><div class="q-sub">Мои слова → симптом</div>' +
       '<div class="row-line"><input class="inp" id="aliasPhrase" placeholder="Например: мутит, ком в горле">' +
       '<select class="inp w-term" id="aliasTerm">' + allTerms(learn).map(t =>
@@ -8396,28 +8482,19 @@ html.big-font body { zoom: 1.13; }
       '<div id="hiddenList">' + hiddenListHtml(learn) + '</div></div>' +
       '</div></details>';
 
-    html += '<div class="card"><div class="card-head"><span class="card-title">Данные</span></div><div class="card-body">' +
-      '<p class="hint">Всё хранится только на этом устройстве. Чтобы не потерять записи при смене телефона или очистке Safari — делай бэкап.</p>' +
-      '<div class="btn-col">' +
-      '<button type="button" class="btn" id="btnBackup">Скачать бэкап (.json)</button>' +
-      '<button type="button" class="btn" id="btnCsv">Скачать таблицу (.csv)</button>' +
-      '<label class="btn file-btn">Загрузить бэкап<input type="file" id="fileImport" accept="application/json,.json" hidden></label>' +
-      '<button type="button" class="btn danger" id="btnClear">Удалить все данные</button>' +
-      '</div></div></div>';
-
-    html += '<div class="card"><div class="card-head"><span class="card-title">Установка на iPhone</span></div><div class="card-body">' +
+    /* --- Установка и о приложении --- */
+    html += '<details class="card"><summary><span class="card-title">Установка и о приложении</span></summary>' +
+      '<div class="card-body">' +
+      '<div class="learn-section"><div class="q-sub">Установка на iPhone</div>' +
       '<ol class="steps">' +
       '<li>Открой приложение в <b>Safari</b>.</li>' +
-      '<li>Нажми кнопку «Поделиться» <span class="kbd">⬆︎</span> внизу.</li>' +
+      '<li>Нажми «Поделиться» <span class="kbd">⬆︎</span> внизу.</li>' +
       '<li>Выбери «На экран „Домой“».</li>' +
       '<li>Готово — иконка появится среди приложений, работает без интернета.</li>' +
-      '</ol></div></div>';
-
-    html += '<div class="card"><div class="card-head"><span class="card-title">О приложении</span></div><div class="card-body">' +
+      '</ol></div>' +
       '<p class="hint">«Дневник состояния» помогает подготовиться к приёму у психиатра или психотерапевта: настроение, тревога, сон, лекарства, хорошие моменты и вопросы врачу.</p>' +
-      '<p class="hint">Данные не отправляются в интернет. Анализ — это простые подсчёты и поиск слов в твоих записях, а не медицинское заключение.</p>' +
-      '<p class="hint">Записей в дневнике: ' + D.store.count() + '</p>' +
-      '</div></div>';
+      '<p class="hint">Данные не отправляются в интернет. Анализ — простые подсчёты и поиск слов в записях, а не медицинское заключение.</p>' +
+      '</div></details>';
 
     container.innerHTML = html;
     bind(container, signal);
@@ -8473,6 +8550,16 @@ html.big-font body { zoom: 1.13; }
         D.store.save();
         D.applyTheme();
         container.querySelectorAll('[data-theme-group] [data-theme]').forEach(c => c.classList.toggle('is-on', c === theme));
+        return;
+      }
+
+      const simpleBtn = ev.target.closest('[data-simple-group] [data-simple-view]');
+      if (simpleBtn) {
+        s.simpleView = simpleBtn.getAttribute('data-simple-view') === '1';
+        D.store.save();
+        D.applyTheme();
+        D.rerender();
+        D.toast(s.simpleView ? 'Простой вид включён' : 'Полный вид');
         return;
       }
 
@@ -8694,6 +8781,28 @@ html.big-font body { zoom: 1.13; }
     if (t === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     document.documentElement.classList.toggle('big-font', !!st.largeFont);
+    document.documentElement.classList.toggle('simple-mode', !!st.simpleView);
+  };
+
+  /** Простой вид: спокойный минимум, остальное доступно в полном виде. */
+  D.isSimple = function () {
+    return !!D.store.settings().simpleView;
+  };
+
+  // какой вкладке принадлежит экран (у каждой вкладки может быть несколько режимов)
+  const TAB_OF = {
+    today: 'today', entry: 'today',
+    history: 'history',
+    triad: 'triad', chains: 'triad',
+    analysis: 'analysis', report: 'analysis', visits: 'analysis',
+    help: 'help', plan: 'help'
+  };
+
+  const TITLES = {
+    today: 'Сегодня', entry: 'Запись дня', history: 'История',
+    triad: 'Разбор дня', chains: 'Разбор ситуации', analysis: 'Итоги',
+    report: 'Отчёт для врача', visits: 'Приёмы у врача',
+    help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
   };
 
   function parseRoute() {
@@ -8704,9 +8813,10 @@ html.big-font body { zoom: 1.13; }
   }
 
   function setActiveTab(name) {
+    const tabName = TAB_OF[name] || '';
     document.querySelectorAll('.tab').forEach(t => {
       const r = t.getAttribute('data-route');
-      const active = r === name || (name === 'entry' && r === 'today');
+      const active = r === tabName;
       t.classList.toggle('is-active', active);
       if (active) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
@@ -8774,11 +8884,7 @@ html.big-font body { zoom: 1.13; }
         '<button type="button" class="btn" data-goto="#/settings">Настройки</button></div>';
     }
     window.scrollTo(0, 0);
-    document.title = ({
-      today: 'Сегодня', entry: 'Запись дня', history: 'История',
-      triad: 'Осознание', analysis: 'Анализ', report: 'Отчёт', visits: 'Приёмы у врача',
-      chains: 'Разбор ситуации', help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
-    })[name] + ' · Дневник состояния';
+    document.title = (TITLES[name] || '') + ' · Дневник состояния';
   }
 
   D.rerender = render;
