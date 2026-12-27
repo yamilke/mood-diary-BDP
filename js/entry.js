@@ -129,7 +129,7 @@
   // Шесть плиток — столько ещё удерживается в голове (Закон Миллера).
   const SECTION_TILES = [
     { id: 'mood', label: 'Настроение' },
-    { id: 'sleep', label: 'Сон и тело' },
+    { id: 'sleep', label: 'Сон' },
     { id: 'meds', label: 'Лекарства' },
     { id: 'complaints', label: 'Жалобы' },
     { id: 'good', label: 'Хорошее' },
@@ -417,6 +417,7 @@
     const anyScore = o => !!o && typeof o === 'object' &&
       Object.keys(o).some(k => isNum(o[k]));
     return anyScore(e.emotions) || anyScore(e.urges) || !!e.psychotic ||
+      String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
       (e.urgeActs && typeof e.urgeActs === 'object' && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) ||
       (e.skillsUsed || []).some(x => String(x || '').trim());
   }
@@ -445,10 +446,9 @@
     const trim = (s, n) => { s = (s || '').trim().replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
     const moodPreview = moodPreviewOf(e, trim);
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
-    const statePreview = [
-      (e.skillsUsed || []).length ? 'навыки: ' + e.skillsUsed.length : '',
-      hasStateInfo(e) ? 'эмоции и порывы' : ''
-    ].filter(Boolean).join(' · ');
+    const statePreview = (e.skillsUsed || []).length
+      ? 'навыки: ' + e.skillsUsed.length
+      : (hasStateInfo(e) ? 'есть' : '');
     const sleepPreview = e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' : '';
     const medPreview = e.meds.length ? e.meds.map(m => m.name).filter(Boolean).join(', ') : '';
     const goodPreview = e.good.filter(Boolean).length
@@ -532,7 +532,7 @@
         textarea('moodWhy', e.moodWhy, 'Почему такое настроение? Что было хорошего или плохого?', 2),
         false) +
 
-      section('sleep', 'Сон и тело', sleepPreview,
+      section('sleep', 'Сон', sleepPreview,
         copyBtn('sleep', prevSleepDate) +
         sliderHtml('sleep.hours', e.sleep.hours) +
         '<div class="row-line">' +
@@ -544,15 +544,7 @@
         sliderHtml('sleep.quality', e.sleep.quality) +
         '<div class="q">Помнишь сон?</div>' +
         chipGroup('sleep.remember', D.data.dreamMemory, e.sleep.remember ? [e.sleep.remember] : [], { single: true, small: true }) +
-        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3) +
-        '<details class="sub-more">' +
-        '<summary>Аппетит и паника</summary>' +
-        '<div class="q">Аппетит</div>' +
-        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
-        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
-        '<span>Был панический эпизод</span></label>' +
-        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
-        '</details>',
+        textarea('sleep.dream', e.sleep.dream, 'Что снилось? Опиши сюжет, людей, ощущения', 3),
         false) +
 
       section('meds', 'Лекарства', medPreview,
@@ -600,6 +592,14 @@
         '<label class="checkline psychotic-night"><input type="checkbox" data-field="psychoticNight"' + (e.psychoticNight ? ' checked' : '') + '>' +
         '<span>Было ночью или без сна</span></label>' +
         '</div></details>' +
+        '<details class="sub-more">' +
+        '<summary>Аппетит и паника</summary>' +
+        '<div class="q">Аппетит</div>' +
+        chipGroup('appetite', D.data.appetites, e.appetite ? [e.appetite] : [], { single: true, small: true }) +
+        '<label class="checkline"><input type="checkbox" data-field="panic"' + (e.panic ? ' checked' : '') + '>' +
+        '<span>Был панический эпизод</span></label>' +
+        textarea('panicNote', e.panicNote, 'Если был — как прошёл, сколько длился', 2) +
+        '</details>' +
         '<button type="button" class="btn" data-goto="#/help">Открыть навыки и помощь</button>',
         false);
 
@@ -747,16 +747,15 @@
     const hasText = v => String(v || '').trim() !== '';
     set('mood', cnt((e.moodTags || []).length) || (hasText(e.moodWhy) ? 'есть' : ''));
     const sl = e.sleep || {};
-    const body = hasText(e.appetite) || e.panic || hasText(e.panicNote);
     set('sleep', isNum(sl.hours) ? U.num(sl.hours) + ' ч' :
-      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember) || body) ? 'есть' : '');
+      (isNum(sl.quality) || isNum(sl.awakenings) || hasText(sl.bed) || hasText(sl.wake) || hasText(sl.remember)) ? 'есть' : '');
     set('meds', cnt((e.meds || []).filter(m => m && ['name', 'dose', 'time'].some(k => hasText(m[k]))).length));
     const details = e.complaintDetails && typeof e.complaintDetails === 'object' ? e.complaintDetails : {};
     set('complaints', cnt((e.complaints || []).length) ||
       (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
     set('good', cnt((e.good || []).filter(Boolean).length));
     set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length :
-      (hasStateInfo(e) || e.psychotic ? 'есть' : ''));
+      (hasStateInfo(e) ? 'есть' : ''));
   }
 
   function updatePreviews(container, date) {
