@@ -1,7 +1,6 @@
 /* ===== Токены ===== */
 :root {
   --bg: #f5f3ef;
-  --bg-elev: #fbfaf7;
   --surface: #ffffff;
   --surface-2: #f2f0eb;
   --line: #e4e0d9;
@@ -29,7 +28,6 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #141317;
-    --bg-elev: #1a191e;
     --surface: #201f25;
     --surface-2: #26252c;
     --line: #302f37;
@@ -52,7 +50,6 @@
 
 :root[data-theme="dark"] {
   --bg: #141317;
-  --bg-elev: #1a191e;
   --surface: #201f25;
   --surface-2: #26252c;
   --line: #302f37;
@@ -317,7 +314,6 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 }
 .qscore:active { transform: scale(.94); background: var(--surface-2); }
 .qscore.is-on { background: var(--accent); border-color: transparent; color: #fff; }
-.hint.auto-hint { margin: 10px 0 0; font-size: 12.5px; }
 
 /* v29: цифры 0–10 спрятаны — нажатие на само число открывает выбор */
 button.slider-val {
@@ -395,7 +391,6 @@ html.simple-mode .tab[data-route="triad"] { display: none; }
 .chip-add-box { margin-top: 8px; }
 .chip-add-box .row-line { margin-top: 0; }
 .chip-add-box .btn { flex: none; padding: 10px 14px; }
-.guide-hint { margin: 8px 0 4px; }
 
 /* ===== Настройка списка тем в чипах ===== */
 .sym-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 0; }
@@ -719,8 +714,6 @@ html.big-font body { zoom: 1.13; }
 .section-nav { margin: 14px 2px 12px; }
 .section-nav-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
 .section-nav-title { font-size: 13px; font-weight: 650; color: var(--muted); }
-.section-nav-progress { font-size: 12px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
-.section-nav-progress b { color: var(--muted); font-weight: 600; }
 .section-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .section-tile {
   display: flex; align-items: center; gap: 8px; min-width: 0;
@@ -761,7 +754,6 @@ html.big-font body { zoom: 1.13; }
 .helps-list li { line-height: 1.5; }
 
 /* ===== План на трудный момент ===== */
-.plan-help-btn { width: 100%; margin-bottom: 12px; }
 .plan-field { margin-top: 10px; }
 .plan-field:first-child { margin-top: 0; }
 .plan-contact .inp { flex: 1; }
@@ -829,7 +821,6 @@ html.big-font body { zoom: 1.13; }
 .help-opora-list li { margin-bottom: 5px; }
 .help-opora-extra { margin-top: 8px; font-size: 14px; line-height: 1.45; }
 .help-opora-extra .help-block-title { display: block; }
-.help-bottom { margin-top: 2px; }
 .help-note { margin: 10px 2px 0; font-size: 12.5px; }
 
 .hist-med-field { margin: 10px 0 0; }

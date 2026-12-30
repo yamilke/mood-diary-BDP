@@ -192,7 +192,6 @@
     date = date || U.todayISO();
     const e = S().entry(date);
     const mode = currentMode();
-    const isToday = date === U.todayISO();
     const prev = U.addDays(date, -1);
     const next = U.addDays(date, 1);
     const canNext = next <= U.todayISO();
@@ -212,14 +211,7 @@
       '<p class="sub">Триада КПТ или АСТ: мысли, чувства, поступок. Это не диагноз.</p></div>' +
       U.segSwitch('razbor', '#/triad') +
 
-      '<div class="daynav">' +
-      '<button type="button" class="nav-btn" data-goto="#/triad/' + prev + '" aria-label="Предыдущий день">‹</button>' +
-      '<div class="daynav-center">' +
-      '<div class="daynav-date">' + U.fmtDate(date) + '</div>' +
-      '<div class="daynav-sub">' + U.weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + U.humanDay(date)) + '</div>' +
-      '</div>' +
-      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/triad/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
-      '</div>' +
+      U.daynavHtml('triad', date, prev, next, canNext) +
 
       '<div class="card"><div class="card-head"><span class="card-title">Что разбираем</span>' +
       '<span class="card-preview savestate" data-triad-save>автосохранение</span></div>' +
@@ -254,7 +246,7 @@
     if (D.analyze.hasContent(e)) S().setEntry(e);
     else S().deleteEntry(date);
     const st = container.querySelector('[data-triad-save]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
   }
 
   function saveChoice(container, date) {
@@ -281,7 +273,7 @@
       if (n) card.setAttribute('open', '');
     }
     const st = container.querySelector('[data-triad-save]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
   }
 
   function bind(container, date, signal) {

@@ -46,7 +46,7 @@
   };
 
   function hiddenTagsHtml(learn) {
-    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    const ht = U.hiddenTagsOf(learn);
     const rows = [];
     for (const group of ['moodTags', 'complaints']) {
       const hidden = Array.isArray(ht[group]) ? ht[group] : [];
@@ -157,7 +157,7 @@
 
     /* --- Алгоритм --- */
     const learn = D.store.learning();
-    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    const ht = U.hiddenTagsOf(learn);
     const hiddenTagCount = ['moodTags', 'complaints']
       .reduce((n, g) => n + (Array.isArray(ht[g]) ? ht[g].length : 0), 0);
     const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length +

@@ -171,6 +171,34 @@
     return 'чаще ' + MOOD_DIR_SUMMARY[leaders[0]] + ' (' + bestN + ' из ' + total + ')';
   }
 
+  /** Иконка корзины для строк-удалений — одинаковая во всех экранах. */
+  function trashIcon() {
+    return '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>';
+  }
+
+  /** Подпись статуса сохранения: одна и та же на всех экранах с автосохранением. */
+  function saveStateText(ok) {
+    return ok === false ? 'Не сохранено' : 'Сохранено ✓';
+  }
+
+  /** Скрытые заголовки чипов из learning — всегда объект. */
+  function hiddenTagsOf(learn) {
+    return learn && learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+  }
+
+  /** Навигация по дням (стрелки ‹ › и дата) — общая для «Сегодня» и «Разбора дня». */
+  function daynavHtml(kind, date, prev, next, canNext) {
+    const isToday = date === todayISO();
+    return '<div class="daynav">' +
+      '<button type="button" class="nav-btn" data-goto="#/' + kind + '/' + prev + '" aria-label="Предыдущий день">‹</button>' +
+      '<div class="daynav-center">' +
+      '<div class="daynav-date">' + fmtDate(date) + '</div>' +
+      '<div class="daynav-sub">' + weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + humanDay(date)) + '</div>' +
+      '</div>' +
+      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/' + kind + '/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
+      '</div>';
+  }
+
   /** Разделы-режимы внутри одной вкладки (v29). */
   const SEGMENTS = {
     itogi: [
@@ -200,6 +228,7 @@
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     SEGMENTS, segSwitch,
+    trashIcon, saveStateText, hiddenTagsOf, daynavHtml,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,

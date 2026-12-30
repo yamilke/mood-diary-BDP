@@ -11,7 +11,7 @@
       '<input class="inp" data-contact="name" placeholder="Имя" value="' + U.esc(c.name) + '">' +
       '<input class="inp" type="tel" inputmode="tel" data-contact="phone" placeholder="Телефон" value="' + U.esc(c.phone) + '">' +
       '<button type="button" class="row-del" data-del-contact aria-label="Удалить контакт">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      U.trashIcon() +
       '</button></div>';
   }
 
@@ -123,7 +123,7 @@
   function saveFromDom(container) {
     const saved = S().savePlan(readPlan(container));
     const st = container.querySelector('[data-plan-state]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
     const count = container.querySelector('[data-contact-count]');
     if (count) count.textContent = saved && saved.contacts.length ? String(saved.contacts.length) : 'пока пусто';
   }

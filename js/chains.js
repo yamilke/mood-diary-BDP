@@ -56,7 +56,7 @@
       '<input type="date" class="inp" data-cfield="date" max="' + U.todayISO() + '" value="' + U.esc(date) + '"></label>' +
       '<span class="savestate" data-chain-state></span>' +
       '<button type="button" class="row-del" data-chain-del aria-label="Удалить разбор">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      U.trashIcon() +
       '</button></div>' +
       '<p class="hint chain-hint">Пиши только то, что готов(а) показать врачу. Разбор — не самокритика: ищем звенья, на которые можно повлиять, и один навык.</p>' +
       fields +
@@ -118,7 +118,7 @@
     if (!container || !document.body.contains(container)) return;
     S().setChains(readChains(container));
     container.querySelectorAll('[data-chain-state]').forEach(el => {
-      el.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+      el.textContent = U.saveStateText(S().lastSaveOk);
     });
   }
 

@@ -18,9 +18,6 @@
   /** Оценки, которые удобно ставить кнопками-цифрами (0–10). */
   const quickScales = ['mood', 'anxiety', 'energy', 'irritability'];
 
-  function getPath(obj, path) {
-    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-  }
   function setPath(obj, path, val) {
     const keys = path.split('.');
     let o = obj;
@@ -279,7 +276,7 @@
 
   function hiddenTagsFor(group) {
     const learn = S().learning();
-    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    const ht = U.hiddenTagsOf(learn);
     return Array.isArray(ht[group]) ? ht[group] : [];
   }
 
@@ -482,14 +479,7 @@
           '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
         : '') +
 
-      '<div class="daynav">' +
-      '<button type="button" class="nav-btn" data-goto="#/entry/' + prev + '" aria-label="Предыдущий день">‹</button>' +
-      '<div class="daynav-center">' +
-      '<div class="daynav-date">' + U.fmtDate(date) + '</div>' +
-      '<div class="daynav-sub">' + U.weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + U.humanDay(date)) + '</div>' +
-      '</div>' +
-      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/entry/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
-      '</div>' +
+      U.daynavHtml('entry', date, prev, next, canNext) +
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
@@ -816,7 +806,7 @@
     if (hasAny) S().setEntry(e);
     else S().deleteEntry(date);
     const st = container.querySelector('[data-savestate]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
   }
 
   /* ---------- события ---------- */

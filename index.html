@@ -19,7 +19,6 @@
 /* ===== Токены ===== */
 :root {
   --bg: #f5f3ef;
-  --bg-elev: #fbfaf7;
   --surface: #ffffff;
   --surface-2: #f2f0eb;
   --line: #e4e0d9;
@@ -47,7 +46,6 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #141317;
-    --bg-elev: #1a191e;
     --surface: #201f25;
     --surface-2: #26252c;
     --line: #302f37;
@@ -70,7 +68,6 @@
 
 :root[data-theme="dark"] {
   --bg: #141317;
-  --bg-elev: #1a191e;
   --surface: #201f25;
   --surface-2: #26252c;
   --line: #302f37;
@@ -335,7 +332,6 @@ input[type="range"].is-empty::-webkit-slider-thumb { opacity: .75; }
 }
 .qscore:active { transform: scale(.94); background: var(--surface-2); }
 .qscore.is-on { background: var(--accent); border-color: transparent; color: #fff; }
-.hint.auto-hint { margin: 10px 0 0; font-size: 12.5px; }
 
 /* v29: цифры 0–10 спрятаны — нажатие на само число открывает выбор */
 button.slider-val {
@@ -413,7 +409,6 @@ html.simple-mode .tab[data-route="triad"] { display: none; }
 .chip-add-box { margin-top: 8px; }
 .chip-add-box .row-line { margin-top: 0; }
 .chip-add-box .btn { flex: none; padding: 10px 14px; }
-.guide-hint { margin: 8px 0 4px; }
 
 /* ===== Настройка списка тем в чипах ===== */
 .sym-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 0; }
@@ -737,8 +732,6 @@ html.big-font body { zoom: 1.13; }
 .section-nav { margin: 14px 2px 12px; }
 .section-nav-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
 .section-nav-title { font-size: 13px; font-weight: 650; color: var(--muted); }
-.section-nav-progress { font-size: 12px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
-.section-nav-progress b { color: var(--muted); font-weight: 600; }
 .section-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .section-tile {
   display: flex; align-items: center; gap: 8px; min-width: 0;
@@ -779,7 +772,6 @@ html.big-font body { zoom: 1.13; }
 .helps-list li { line-height: 1.5; }
 
 /* ===== План на трудный момент ===== */
-.plan-help-btn { width: 100%; margin-bottom: 12px; }
 .plan-field { margin-top: 10px; }
 .plan-field:first-child { margin-top: 0; }
 .plan-contact .inp { flex: 1; }
@@ -847,7 +839,6 @@ html.big-font body { zoom: 1.13; }
 .help-opora-list li { margin-bottom: 5px; }
 .help-opora-extra { margin-top: 8px; font-size: 14px; line-height: 1.45; }
 .help-opora-extra .help-block-title { display: block; }
-.help-bottom { margin-top: 2px; }
 .help-note { margin: 10px 2px 0; font-size: 12.5px; }
 
 .hist-med-field { margin: 10px 0 0; }
@@ -1210,6 +1201,34 @@ html.big-font body { zoom: 1.13; }
     return 'чаще ' + MOOD_DIR_SUMMARY[leaders[0]] + ' (' + bestN + ' из ' + total + ')';
   }
 
+  /** Иконка корзины для строк-удалений — одинаковая во всех экранах. */
+  function trashIcon() {
+    return '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>';
+  }
+
+  /** Подпись статуса сохранения: одна и та же на всех экранах с автосохранением. */
+  function saveStateText(ok) {
+    return ok === false ? 'Не сохранено' : 'Сохранено ✓';
+  }
+
+  /** Скрытые заголовки чипов из learning — всегда объект. */
+  function hiddenTagsOf(learn) {
+    return learn && learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+  }
+
+  /** Навигация по дням (стрелки ‹ › и дата) — общая для «Сегодня» и «Разбора дня». */
+  function daynavHtml(kind, date, prev, next, canNext) {
+    const isToday = date === todayISO();
+    return '<div class="daynav">' +
+      '<button type="button" class="nav-btn" data-goto="#/' + kind + '/' + prev + '" aria-label="Предыдущий день">‹</button>' +
+      '<div class="daynav-center">' +
+      '<div class="daynav-date">' + fmtDate(date) + '</div>' +
+      '<div class="daynav-sub">' + weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + humanDay(date)) + '</div>' +
+      '</div>' +
+      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/' + kind + '/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
+      '</div>';
+  }
+
   /** Разделы-режимы внутри одной вкладки (v29). */
   const SEGMENTS = {
     itogi: [
@@ -1239,6 +1258,7 @@ html.big-font body { zoom: 1.13; }
   D.util = {
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     SEGMENTS, segSwitch,
+    trashIcon, saveStateText, hiddenTagsOf, daynavHtml,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,
@@ -1249,62 +1269,12 @@ html.big-font body { zoom: 1.13; }
 
 </script>
 <script>
-/* Хранение данных. Всё лежит в localStorage на этом устройстве, никуда не отправляется. */
+/* Словарь побочных эффектов и проявлений — только данные, без логики.
+   Вынесен из store.js, чтобы хранение и словарь не мешали друг другу.
+   Подключается ДО js/store.js (см. index.html и sw.js). */
 (function () {
   'use strict';
   const D = (window.D = window.D || {});
-  const U = D.util;
-
-  const KEY = 'mooddiary.v1';
-  const VERSION = 1;
-
-  /* ---------- Справочники для форм ---------- */
-
-  const moodTags = ['работа', 'учёба', 'семья', 'отношения', 'друзья', 'здоровье', 'деньги',
-    'сон', 'погода', 'одиночество', 'отдых', 'спорт', 'еда', 'алкоголь', 'соцсети', 'новости'];
-
-  const anxietyTags = ['неопределённость', 'работа', 'учёба', 'люди', 'конфликт', 'здоровье',
-    'деньги', 'будущее', 'отношения', 'семья', 'одиночество', 'новости', 'соцсети', 'поездка'];
-
-  const anxietyBody = ['сердцебиение', 'нехватка воздуха', 'дрожь', 'потливость', 'головокружение',
-    'тошнота', 'напряжение в теле', 'давление в голове', 'онемение', 'ком в горле', 'холодные руки'];
-
-  const MOOD_DIR_KEYS = ['better', 'worse', 'mixed'];
-
-  const appetites = ['нет аппетита', 'меньше обычного', 'как обычно', 'больше обычного', 'переедание'];
-  const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
-  const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
-  const choiceHooks = ['Прошлое', 'Будущее', 'История о себе', 'Причины', 'Правила', 'Суждения'];
-
-  // Порывы и эмоции из дневника ДБТ: оценка 0–5, а не диагноз.
-  const urges = [
-    { key: 'suicide', label: 'Мысли о смерти или причинении вреда себе', act: 'Было действие: попытка или подготовка' },
-    { key: 'selfharm', label: 'Порыв навредить себе', act: 'Было действие: нанёс(ла) себе вред' },
-    { key: 'substances', label: 'Тяга к алкоголю или веществам', act: 'Употреблял(а) алкоголь или вещества' }
-  ];
-  const emotions = [
-    { key: 'shame', label: 'Стыд' },
-    { key: 'anger', label: 'Гнев' },
-    { key: 'fear', label: 'Страх' },
-    { key: 'sadness', label: 'Грусть' },
-    { key: 'emptiness', label: 'Пустота' },
-    { key: 'joy', label: 'Радость' }
-  ];
-  // Навыки ДБТ и простые техники из «Стало тяжело». Короткие названия для чипов.
-  const dbtSkills = ['TIPP', 'ACCEPTS', 'самоуспокоение 5 чувств', 'противоположное действие',
-    'проверка фактов', 'радикальное принятие', 'DEAR MAN', 'GIVE', 'FAST', 'PLEASE', 'валидация',
-    'дыхание 4–4–4–4', 'заземление 5–4–3–2–1'];
-
-  // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
-  const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
-    'тревожные мысли', 'паника', 'апатия', 'подавленность', 'раздражительность',
-    'эмоциональные качели', 'чувство пустоты', 'навязчивые мысли'];
-
-  // Единый список тем для блока «Жалобы» (объединяет причины, телесные проявления и симптомы)
-  const complaintTags = [];
-  [anxietyTags, anxietyBody, defaultSymptoms].forEach(list => list.forEach(x => {
-    if (!complaintTags.includes(x)) complaintTags.push(x);
-  }));
 
   /* ---------- Словарь побочных эффектов ----------
      Термины — канонические названия. Алиасы — формы и синонимы для поиска.
@@ -1615,6 +1585,73 @@ html.big-font body { zoom: 1.13; }
     'светлый стул': ['светлый стул', 'стул светлый', 'обесцвеченный стул']
   };
 
+  D.dict = { sideEffectTerms: sideEffectTerms, sideEffectAliases: sideEffectAliases };
+})();
+
+</script>
+<script>
+/* Хранение данных. Всё лежит в localStorage на этом устройстве, никуда не отправляется. */
+(function () {
+  'use strict';
+  const D = (window.D = window.D || {});
+  const U = D.util;
+
+  const KEY = 'mooddiary.v1';
+  const VERSION = 1;
+
+  /* ---------- Справочники для форм ---------- */
+
+  const moodTags = ['работа', 'учёба', 'семья', 'отношения', 'друзья', 'здоровье', 'деньги',
+    'сон', 'погода', 'одиночество', 'отдых', 'спорт', 'еда', 'алкоголь', 'соцсети', 'новости'];
+
+  const anxietyTags = ['неопределённость', 'работа', 'учёба', 'люди', 'конфликт', 'здоровье',
+    'деньги', 'будущее', 'отношения', 'семья', 'одиночество', 'новости', 'соцсети', 'поездка'];
+
+  const anxietyBody = ['сердцебиение', 'нехватка воздуха', 'дрожь', 'потливость', 'головокружение',
+    'тошнота', 'напряжение в теле', 'давление в голове', 'онемение', 'ком в горле', 'холодные руки'];
+
+  const MOOD_DIR_KEYS = ['better', 'worse', 'mixed'];
+
+  const appetites = ['нет аппетита', 'меньше обычного', 'как обычно', 'больше обычного', 'переедание'];
+  const dreamMemory = ['не помню', 'смутно', 'помню хорошо'];
+  const psychoticDurations = ['минуты', 'до часа', 'несколько часов', 'весь день', 'несколько дней'];
+  const choiceHooks = ['Прошлое', 'Будущее', 'История о себе', 'Причины', 'Правила', 'Суждения'];
+
+  // Порывы и эмоции из дневника ДБТ: оценка 0–5, а не диагноз.
+  const urges = [
+    { key: 'suicide', label: 'Мысли о смерти или причинении вреда себе', act: 'Было действие: попытка или подготовка' },
+    { key: 'selfharm', label: 'Порыв навредить себе', act: 'Было действие: нанёс(ла) себе вред' },
+    { key: 'substances', label: 'Тяга к алкоголю или веществам', act: 'Употреблял(а) алкоголь или вещества' }
+  ];
+  const emotions = [
+    { key: 'shame', label: 'Стыд' },
+    { key: 'anger', label: 'Гнев' },
+    { key: 'fear', label: 'Страх' },
+    { key: 'sadness', label: 'Грусть' },
+    { key: 'emptiness', label: 'Пустота' },
+    { key: 'joy', label: 'Радость' }
+  ];
+  // Навыки ДБТ и простые техники из «Стало тяжело». Короткие названия для чипов.
+  const dbtSkills = ['TIPP', 'ACCEPTS', 'самоуспокоение 5 чувств', 'противоположное действие',
+    'проверка фактов', 'радикальное принятие', 'DEAR MAN', 'GIVE', 'FAST', 'PLEASE', 'валидация',
+    'дыхание 4–4–4–4', 'заземление 5–4–3–2–1'];
+
+  // Примеры проявлений в аффективной и тревожной сфере (список можно менять в записи дня)
+  const defaultSymptoms = ['тревога', 'рассеянность', 'беспокойство', 'внутреннее напряжение',
+    'тревожные мысли', 'паника', 'апатия', 'подавленность', 'раздражительность',
+    'эмоциональные качели', 'чувство пустоты', 'навязчивые мысли'];
+
+  // Единый список тем для блока «Жалобы» (объединяет причины, телесные проявления и симптомы)
+  const complaintTags = [];
+  [anxietyTags, anxietyBody, defaultSymptoms].forEach(list => list.forEach(x => {
+    if (!complaintTags.includes(x)) complaintTags.push(x);
+  }));
+
+  /* ---------- Словарь побочных эффектов (js/dictionary.js) ---------- */
+
+  const sideEffectTerms = (D.dict && D.dict.sideEffectTerms) || [];
+  const sideEffectAliases = (D.dict && D.dict.sideEffectAliases) || {};
+
   /* ---------- Состояние ---------- */
 
   function defaultState() {
@@ -1806,12 +1843,6 @@ html.big-font body { zoom: 1.13; }
     out.works = raw.works === 'да' || raw.works === 'нет' ? raw.works : '';
     out.fearPast = raw.fearPast === 'да' || raw.fearPast === 'нет' ? raw.fearPast : '';
     return out;
-  }
-
-  function choicePointHasContent(cp) {
-    if (!cp || typeof cp !== 'object' || Array.isArray(cp)) return false;
-    if (Array.isArray(cp.hooks) && cp.hooks.some(x => String(x || '').trim())) return true;
-    return CHOICE_TEXT_KEYS.concat(['works', 'fearPast']).some(k => String(cp[k] || '').trim());
   }
 
   /* ---------- Приёмы у врача (отдельно от дневника) ---------- */
@@ -4043,9 +4074,6 @@ html.big-font body { zoom: 1.13; }
   /** Оценки, которые удобно ставить кнопками-цифрами (0–10). */
   const quickScales = ['mood', 'anxiety', 'energy', 'irritability'];
 
-  function getPath(obj, path) {
-    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-  }
   function setPath(obj, path, val) {
     const keys = path.split('.');
     let o = obj;
@@ -4304,7 +4332,7 @@ html.big-font body { zoom: 1.13; }
 
   function hiddenTagsFor(group) {
     const learn = S().learning();
-    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    const ht = U.hiddenTagsOf(learn);
     return Array.isArray(ht[group]) ? ht[group] : [];
   }
 
@@ -4507,14 +4535,7 @@ html.big-font body { zoom: 1.13; }
           '</ul><button type="button" class="btn" data-intro-done>Понятно</button></div></div>'
         : '') +
 
-      '<div class="daynav">' +
-      '<button type="button" class="nav-btn" data-goto="#/entry/' + prev + '" aria-label="Предыдущий день">‹</button>' +
-      '<div class="daynav-center">' +
-      '<div class="daynav-date">' + U.fmtDate(date) + '</div>' +
-      '<div class="daynav-sub">' + U.weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + U.humanDay(date)) + '</div>' +
-      '</div>' +
-      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/entry/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
-      '</div>' +
+      U.daynavHtml('entry', date, prev, next, canNext) +
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
@@ -4841,7 +4862,7 @@ html.big-font body { zoom: 1.13; }
     if (hasAny) S().setEntry(e);
     else S().deleteEntry(date);
     const st = container.querySelector('[data-savestate]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
   }
 
   /* ---------- события ---------- */
@@ -6929,7 +6950,7 @@ html.big-font body { zoom: 1.13; }
       '<input type="date" class="inp" data-vfield="date" value="' + U.esc(v.date) + '"></label>' +
       '<span class="savestate" data-visit-state></span>' +
       '<button type="button" class="row-del" data-visit-del aria-label="Удалить приём">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      U.trashIcon() +
       '</button></div>' +
       '<label class="field"><span>Врач</span>' +
       '<input class="inp" data-vfield="doctor" placeholder="Психиатр, Иванов И. И." value="' + U.esc(v.doctor) + '"></label>' +
@@ -6976,7 +6997,7 @@ html.big-font body { zoom: 1.13; }
     const st = card.querySelector('[data-visit-state]');
     if (st) {
       if (!ok) st.textContent = 'Заполни поля';
-      else st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+      else st.textContent = U.saveStateText(S().lastSaveOk);
     }
     updateCount(card);
   }
@@ -7093,7 +7114,7 @@ html.big-font body { zoom: 1.13; }
       '<input type="date" class="inp" data-cfield="date" max="' + U.todayISO() + '" value="' + U.esc(date) + '"></label>' +
       '<span class="savestate" data-chain-state></span>' +
       '<button type="button" class="row-del" data-chain-del aria-label="Удалить разбор">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      U.trashIcon() +
       '</button></div>' +
       '<p class="hint chain-hint">Пиши только то, что готов(а) показать врачу. Разбор — не самокритика: ищем звенья, на которые можно повлиять, и один навык.</p>' +
       fields +
@@ -7155,7 +7176,7 @@ html.big-font body { zoom: 1.13; }
     if (!container || !document.body.contains(container)) return;
     S().setChains(readChains(container));
     container.querySelectorAll('[data-chain-state]').forEach(el => {
-      el.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+      el.textContent = U.saveStateText(S().lastSaveOk);
     });
   }
 
@@ -7266,7 +7287,7 @@ html.big-font body { zoom: 1.13; }
       '<input class="inp" data-contact="name" placeholder="Имя" value="' + U.esc(c.name) + '">' +
       '<input class="inp" type="tel" inputmode="tel" data-contact="phone" placeholder="Телефон" value="' + U.esc(c.phone) + '">' +
       '<button type="button" class="row-del" data-del-contact aria-label="Удалить контакт">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      U.trashIcon() +
       '</button></div>';
   }
 
@@ -7378,7 +7399,7 @@ html.big-font body { zoom: 1.13; }
   function saveFromDom(container) {
     const saved = S().savePlan(readPlan(container));
     const st = container.querySelector('[data-plan-state]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
     const count = container.querySelector('[data-contact-count]');
     if (count) count.textContent = saved && saved.contacts.length ? String(saved.contacts.length) : 'пока пусто';
   }
@@ -8137,7 +8158,6 @@ html.big-font body { zoom: 1.13; }
     date = date || U.todayISO();
     const e = S().entry(date);
     const mode = currentMode();
-    const isToday = date === U.todayISO();
     const prev = U.addDays(date, -1);
     const next = U.addDays(date, 1);
     const canNext = next <= U.todayISO();
@@ -8157,14 +8177,7 @@ html.big-font body { zoom: 1.13; }
       '<p class="sub">Триада КПТ или АСТ: мысли, чувства, поступок. Это не диагноз.</p></div>' +
       U.segSwitch('razbor', '#/triad') +
 
-      '<div class="daynav">' +
-      '<button type="button" class="nav-btn" data-goto="#/triad/' + prev + '" aria-label="Предыдущий день">‹</button>' +
-      '<div class="daynav-center">' +
-      '<div class="daynav-date">' + U.fmtDate(date) + '</div>' +
-      '<div class="daynav-sub">' + U.weekdayName(date) + (isToday ? ' · сегодня' : ' · ' + U.humanDay(date)) + '</div>' +
-      '</div>' +
-      '<button type="button" class="nav-btn"' + (canNext ? ' data-goto="#/triad/' + next + '"' : ' disabled') + ' aria-label="Следующий день">›</button>' +
-      '</div>' +
+      U.daynavHtml('triad', date, prev, next, canNext) +
 
       '<div class="card"><div class="card-head"><span class="card-title">Что разбираем</span>' +
       '<span class="card-preview savestate" data-triad-save>автосохранение</span></div>' +
@@ -8199,7 +8212,7 @@ html.big-font body { zoom: 1.13; }
     if (D.analyze.hasContent(e)) S().setEntry(e);
     else S().deleteEntry(date);
     const st = container.querySelector('[data-triad-save]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
   }
 
   function saveChoice(container, date) {
@@ -8226,7 +8239,7 @@ html.big-font body { zoom: 1.13; }
       if (n) card.setAttribute('open', '');
     }
     const st = container.querySelector('[data-triad-save]');
-    if (st) st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+    if (st) st.textContent = U.saveStateText(S().lastSaveOk);
   }
 
   function bind(container, date, signal) {
@@ -8344,7 +8357,7 @@ html.big-font body { zoom: 1.13; }
   };
 
   function hiddenTagsHtml(learn) {
-    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    const ht = U.hiddenTagsOf(learn);
     const rows = [];
     for (const group of ['moodTags', 'complaints']) {
       const hidden = Array.isArray(ht[group]) ? ht[group] : [];
@@ -8455,7 +8468,7 @@ html.big-font body { zoom: 1.13; }
 
     /* --- Алгоритм --- */
     const learn = D.store.learning();
-    const ht = learn.hiddenTags && typeof learn.hiddenTags === 'object' ? learn.hiddenTags : {};
+    const ht = U.hiddenTagsOf(learn);
     const hiddenTagCount = ['moodTags', 'complaints']
       .reduce((n, g) => n + (Array.isArray(ht[g]) ? ht[g].length : 0), 0);
     const learnCount = learn.customAliases.length + learn.customTerms.length + learn.mutedTerms.length +

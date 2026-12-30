@@ -12,7 +12,7 @@
       '<input type="date" class="inp" data-vfield="date" value="' + U.esc(v.date) + '"></label>' +
       '<span class="savestate" data-visit-state></span>' +
       '<button type="button" class="row-del" data-visit-del aria-label="Удалить приём">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h12v2H6V6Zm2 4h2v8H8v-8Zm6 0h2v8h-2v-8Z"/></svg>' +
+      U.trashIcon() +
       '</button></div>' +
       '<label class="field"><span>Врач</span>' +
       '<input class="inp" data-vfield="doctor" placeholder="Психиатр, Иванов И. И." value="' + U.esc(v.doctor) + '"></label>' +
@@ -59,7 +59,7 @@
     const st = card.querySelector('[data-visit-state]');
     if (st) {
       if (!ok) st.textContent = 'Заполни поля';
-      else st.textContent = S().lastSaveOk === false ? 'Не сохранено' : 'Сохранено ✓';
+      else st.textContent = U.saveStateText(S().lastSaveOk);
     }
     updateCount(card);
   }
