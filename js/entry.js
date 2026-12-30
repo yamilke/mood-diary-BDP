@@ -483,6 +483,7 @@
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
+      '<button type="button" class="quick-link" data-goto="#/help/skills">Навыки</button>' +
       '</div>' +
 
       '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +

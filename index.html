@@ -6,7 +6,7 @@
 <title>Дневник состояния</title>
 
 <meta name="description" content="Дневник настроения, сна и лекарств для приёма у психиатра">
-<meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#faf6ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17161a" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,17 +18,17 @@
 <style>
 /* ===== Токены ===== */
 :root {
-  --bg: #f5f3ef;
+  --bg: #faf6ef;
   --surface: #ffffff;
-  --surface-2: #f2f0eb;
-  --line: #e4e0d9;
-  --line-strong: #d3cec5;
-  --text: #1d1b20;
-  --muted: #6e6873;
-  --muted-2: #8d8792;
-  --accent: #5a6ac4;
-  --accent-soft: #e8eafb;
-  --accent-text: #414f9e;
+  --surface-2: #f5eee3;
+  --line: #eadfd0;
+  --line-strong: #d9c9b5;
+  --text: #2a2018;
+  --muted: #7a6a5c;
+  --muted-2: #9c8b7c;
+  --accent: #d97a3a;
+  --accent-soft: #fdeee0;
+  --accent-text: #b05a20;
   --good: #4d9169;
   --good-soft: #e4f2e9;
   --mid: #b8862f;
@@ -85,6 +85,28 @@
   --bad: #e08a80;
   --bad-soft: #3b2422;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+}
+
+/* Чёрная тема: истинно чёрный фон для тёмного времени и OLED-экранов */
+:root[data-theme="black"] {
+  --bg: #000000;
+  --surface: #111111;
+  --surface-2: #1c1c1c;
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --text: #f2efe9;
+  --muted: #b3a99e;
+  --muted-2: #8a8178;
+  --accent: #ef8a45;
+  --accent-soft: #33210f;
+  --accent-text: #ffb27a;
+  --good: #6cbd8f;
+  --good-soft: #12261b;
+  --mid: #d8a75a;
+  --mid-soft: #2e2412;
+  --bad: #e08a80;
+  --bad-soft: #2e1b19;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .6);
 }
 
 /* ===== База ===== */
@@ -918,7 +940,7 @@ html.big-font body { zoom: 1.13; }
 .plan-top { margin-bottom: 12px; }
 
 @media print {
-  :root, :root[data-theme="dark"] {
+  :root, :root[data-theme="dark"], :root[data-theme="black"] {
     --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --text: #111; --muted: #444;
     --muted-2: #666; --line: #ddd; --line-strong: #bbb; --accent: #445; --accent-soft: #eee;
     --good: #2e6b45; --mid: #8a6118; --bad: #9c3b32; --shadow: none;
@@ -4540,6 +4562,7 @@ html.big-font body { zoom: 1.13; }
 
       '<div class="quick-links">' +
       '<button type="button" class="quick-link quick-link-help" data-goto="#/help">Стало тяжело</button>' +
+      '<button type="button" class="quick-link" data-goto="#/help/skills">Навыки</button>' +
       '</div>' +
 
       '<datalist id="medList">' + S().settings().meds.map(m => '<option value="' + U.esc(m.name) + '">').join('') + '</datalist>' +
@@ -7777,7 +7800,7 @@ html.big-font body { zoom: 1.13; }
       '</details>').join('') + '</div>';
   }
 
-  function render(container, signal) {
+  function render(container, signal, focus) {
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>Стало тяжело</h1>' +
@@ -7821,7 +7844,7 @@ html.big-font body { zoom: 1.13; }
       '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
       '</div></div>';
 
-    html += '<details class="card"><summary><span class="card-title">Навыки: что можно попробовать</span>' +
+    html += '<details class="card" data-skills-card' + (focus === 'skills' ? ' open' : '') + '><summary><span class="card-title">Навыки: что можно попробовать</span>' +
       '<span class="card-preview">' + SKILLS.length + ' · открой нужный</span></summary>' +
       '<div class="card-body">' +
       '<p class="hint">Пробуй по одному. Не обязательно делать «правильно» — подойдёт то, что чуть легче.</p>' +
@@ -7849,6 +7872,13 @@ html.big-font body { zoom: 1.13; }
 
     container.innerHTML = html;
     bind(container, signal);
+    if (focus === 'skills') {
+      const card = container.querySelector('[data-skills-card]');
+      if (card) {
+        card.open = true;
+        setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }
+    }
   }
 
   function updatePhraseUi(container) {
@@ -8498,13 +8528,13 @@ html.big-font body { zoom: 1.13; }
       '</div></div></div></details>';
 
     /* --- Вид --- */
-    const themeName = ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная' })[s.theme || 'auto'];
+    const themeName = ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная', black: 'чёрная' })[s.theme || 'auto'];
     html += '<details class="card"><summary><span class="card-title">Вид</span>' +
       '<span class="card-preview">' + themeName + (s.largeFont ? ' · крупный шрифт' : '') + (simple ? ' · простой' : '') + '</span></summary>' +
       '<div class="card-body">' +
       '<div class="chips" data-theme-group>' +
-      ['auto', 'light', 'dark'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
-        '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
+      ['auto', 'light', 'dark', 'black'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
+        '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная', black: 'Чёрная' })[t] + '</button>').join('') +
       '</div><div class="q">Размер текста</div><div class="chips" data-font-group>' +
       [[false, 'Обычный'], [true, 'Крупный']].map(([val, label]) =>
         '<button type="button" class="chip' + (!!s.largeFont === val ? ' is-on' : '') +
@@ -8844,6 +8874,15 @@ html.big-font body { zoom: 1.13; }
     else document.documentElement.setAttribute('data-theme', t);
     document.documentElement.classList.toggle('big-font', !!st.largeFont);
     document.documentElement.classList.toggle('simple-mode', !!st.simpleView);
+    // цвет системной строки под выбранную тему (в т.ч. чёрную)
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const eff = t === 'auto' ? (sysDark ? 'dark' : 'light') : t;
+      meta.removeAttribute('media');
+      document.querySelectorAll('meta[name="theme-color"]').forEach(m => { if (m !== meta) m.remove(); });
+      meta.setAttribute('content', eff === 'black' ? '#000000' : eff === 'dark' ? '#141317' : '#faf6ef');
+    }
   };
 
   /** Простой вид: спокойный минимум, остальное доступно в полном виде. */
@@ -8923,7 +8962,7 @@ html.big-font body { zoom: 1.13; }
       report: () => D.views.report.render(view, signal),
       visits: () => D.views.visits.render(view, signal),
       chains: () => D.views.chains.render(view, signal),
-      help: () => D.views.help.render(view, signal),
+      help: () => D.views.help.render(view, signal, r.params[0] || ''),
       plan: () => D.views.plan.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
     };

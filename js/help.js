@@ -337,7 +337,7 @@
       '</details>').join('') + '</div>';
   }
 
-  function render(container, signal) {
+  function render(container, signal, focus) {
     const plan = S().plan();
 
     let html = '<div class="view-head"><h1>Стало тяжело</h1>' +
@@ -381,7 +381,7 @@
       '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
       '</div></div>';
 
-    html += '<details class="card"><summary><span class="card-title">Навыки: что можно попробовать</span>' +
+    html += '<details class="card" data-skills-card' + (focus === 'skills' ? ' open' : '') + '><summary><span class="card-title">Навыки: что можно попробовать</span>' +
       '<span class="card-preview">' + SKILLS.length + ' · открой нужный</span></summary>' +
       '<div class="card-body">' +
       '<p class="hint">Пробуй по одному. Не обязательно делать «правильно» — подойдёт то, что чуть легче.</p>' +
@@ -409,6 +409,13 @@
 
     container.innerHTML = html;
     bind(container, signal);
+    if (focus === 'skills') {
+      const card = container.querySelector('[data-skills-card]');
+      if (card) {
+        card.open = true;
+        setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }
+    }
   }
 
   function updatePhraseUi(container) {

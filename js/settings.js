@@ -137,13 +137,13 @@
       '</div></div></div></details>';
 
     /* --- Вид --- */
-    const themeName = ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная' })[s.theme || 'auto'];
+    const themeName = ({ auto: 'как в системе', light: 'светлая', dark: 'тёмная', black: 'чёрная' })[s.theme || 'auto'];
     html += '<details class="card"><summary><span class="card-title">Вид</span>' +
       '<span class="card-preview">' + themeName + (s.largeFont ? ' · крупный шрифт' : '') + (simple ? ' · простой' : '') + '</span></summary>' +
       '<div class="card-body">' +
       '<div class="chips" data-theme-group>' +
-      ['auto', 'light', 'dark'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
-        '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
+      ['auto', 'light', 'dark', 'black'].map(t => '<button type="button" class="chip' + (s.theme === t ? ' is-on' : '') +
+        '" data-theme="' + t + '">' + ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная', black: 'Чёрная' })[t] + '</button>').join('') +
       '</div><div class="q">Размер текста</div><div class="chips" data-font-group>' +
       [[false, 'Обычный'], [true, 'Крупный']].map(([val, label]) =>
         '<button type="button" class="chip' + (!!s.largeFont === val ? ' is-on' : '') +

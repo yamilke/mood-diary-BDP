@@ -23,6 +23,15 @@
     else document.documentElement.setAttribute('data-theme', t);
     document.documentElement.classList.toggle('big-font', !!st.largeFont);
     document.documentElement.classList.toggle('simple-mode', !!st.simpleView);
+    // цвет системной строки под выбранную тему (в т.ч. чёрную)
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const eff = t === 'auto' ? (sysDark ? 'dark' : 'light') : t;
+      meta.removeAttribute('media');
+      document.querySelectorAll('meta[name="theme-color"]').forEach(m => { if (m !== meta) m.remove(); });
+      meta.setAttribute('content', eff === 'black' ? '#000000' : eff === 'dark' ? '#141317' : '#faf6ef');
+    }
   };
 
   /** Простой вид: спокойный минимум, остальное доступно в полном виде. */
@@ -102,7 +111,7 @@
       report: () => D.views.report.render(view, signal),
       visits: () => D.views.visits.render(view, signal),
       chains: () => D.views.chains.render(view, signal),
-      help: () => D.views.help.render(view, signal),
+      help: () => D.views.help.render(view, signal, r.params[0] || ''),
       plan: () => D.views.plan.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
     };

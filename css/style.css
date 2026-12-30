@@ -1,16 +1,16 @@
 /* ===== Токены ===== */
 :root {
-  --bg: #f5f3ef;
+  --bg: #faf6ef;
   --surface: #ffffff;
-  --surface-2: #f2f0eb;
-  --line: #e4e0d9;
-  --line-strong: #d3cec5;
-  --text: #1d1b20;
-  --muted: #6e6873;
-  --muted-2: #8d8792;
-  --accent: #5a6ac4;
-  --accent-soft: #e8eafb;
-  --accent-text: #414f9e;
+  --surface-2: #f5eee3;
+  --line: #eadfd0;
+  --line-strong: #d9c9b5;
+  --text: #2a2018;
+  --muted: #7a6a5c;
+  --muted-2: #9c8b7c;
+  --accent: #d97a3a;
+  --accent-soft: #fdeee0;
+  --accent-text: #b05a20;
   --good: #4d9169;
   --good-soft: #e4f2e9;
   --mid: #b8862f;
@@ -67,6 +67,28 @@
   --bad: #e08a80;
   --bad-soft: #3b2422;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+}
+
+/* Чёрная тема: истинно чёрный фон для тёмного времени и OLED-экранов */
+:root[data-theme="black"] {
+  --bg: #000000;
+  --surface: #111111;
+  --surface-2: #1c1c1c;
+  --line: #2a2a2a;
+  --line-strong: #3a3a3a;
+  --text: #f2efe9;
+  --muted: #b3a99e;
+  --muted-2: #8a8178;
+  --accent: #ef8a45;
+  --accent-soft: #33210f;
+  --accent-text: #ffb27a;
+  --good: #6cbd8f;
+  --good-soft: #12261b;
+  --mid: #d8a75a;
+  --mid-soft: #2e2412;
+  --bad: #e08a80;
+  --bad-soft: #2e1b19;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .6);
 }
 
 /* ===== База ===== */
@@ -900,7 +922,7 @@ html.big-font body { zoom: 1.13; }
 .plan-top { margin-bottom: 12px; }
 
 @media print {
-  :root, :root[data-theme="dark"] {
+  :root, :root[data-theme="dark"], :root[data-theme="black"] {
     --bg: #fff; --surface: #fff; --surface-2: #f4f4f4; --text: #111; --muted: #444;
     --muted-2: #666; --line: #ddd; --line-strong: #bbb; --accent: #445; --accent-soft: #eee;
     --good: #2e6b45; --mid: #8a6118; --bad: #9c3b32; --shadow: none;
