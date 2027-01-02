@@ -76,7 +76,7 @@
         '<span class="score05-label">' + U.esc(d.label) + '</span>' +
         '<div class="score05-btns">' + buttons.join('') + '</div></div>';
     }).join('');
-    return '<div class="score05-list" data-score-group="' + group + '">' + rows + '</div>';
+    return '<div class="score05-list">' + rows + '</div>';
   }
 
   /** «Было ли действие» — отдельно от порыва. */
@@ -1323,5 +1323,5 @@
   });
 
   D.views = D.views || {};
-  D.views.entry = { render, save, collect, flushPendingSave };
+  D.views.entry = { render, flushPendingSave };
 })();

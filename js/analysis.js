@@ -1612,7 +1612,7 @@
   }
 
   D.analyze = {
-    period, hasContent, detectTerms, entryText, extractDiaryQuestions,
-    suggestWords, buildTermDefs, questionKey, sleepHoursOf
+    period, hasContent, detectTerms,
+    suggestWords, questionKey, sleepHoursOf
   };
 })();

@@ -220,7 +220,7 @@
   function scaleHtml(opts) {
     const v = opts.value;
     const shown = v == null ? '—' : (opts.labelOf ? opts.labelOf(v) : String(v));
-    return '<div class="scale" data-scale="' + esc(opts.path) + '">' +
+    return '<div class="scale">' +
       '<div class="scale-head">' +
       '<span class="scale-label">' + esc(opts.label) + '</span>' +
       '<span class="scale-val' + (v == null ? ' empty' : '') + '">' + esc(shown) + '</span>' +
@@ -293,14 +293,13 @@
   }
 
   D.util = {
-    MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
-    SEGMENTS, segSwitch,
+    WEEKDAYS_SHORT, segSwitch,
     trashIcon, saveStateText, hiddenTagsOf, daynavHtml,
-    scoreRow, scaleHtml, preparePrint,
-    pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
-    fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
+    scaleHtml, preparePrint,
+    parseISO, todayISO, addDays, isISODate, daysBetween,
+    fmtDate, fmtDateShort, monthTitle,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,
-    parseTime, sleepDuration,
+    sleepDuration,
     tagKey, MOOD_DIR_LABELS, MOOD_DIR_SUMMARY, moodDirSummary
   };
 })();
