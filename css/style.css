@@ -514,7 +514,6 @@ html.simple-mode .tab[data-route="triad"] { display: none; }
   -webkit-backdrop-filter: saturate(1.6) blur(20px);
   border-top: 1px solid var(--line);
 }
-[hidden] { display: none !important; }
 
 .tab {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -676,8 +675,6 @@ a.btn { text-decoration: none; }
 .report-actions { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
 .report-actions .btn { flex: 1; min-width: 120px; }
 .file-btn { position: relative; }
-.steps { margin: 0; padding-left: 20px; font-size: 14.5px; color: var(--text); }
-.steps li { margin-bottom: 8px; }
 .kbd { display: inline-block; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 6px; font-size: 12px; }
 
 /* ===== Отчёт ===== */
@@ -779,8 +776,6 @@ html.big-font body { zoom: 1.13; }
 .plan-field { margin-top: 10px; }
 .plan-field:first-child { margin-top: 0; }
 .plan-contact .inp { flex: 1; }
-.plan-phrases { margin: 0 0 10px; padding-left: 20px; list-style: disc; }
-.plan-phrases li { border-bottom: 0; padding: 3px 0; }
 .plan-note { margin-top: 2px; }
 
 /* ===== Экран «Стало тяжело» ===== */
@@ -891,6 +886,7 @@ html.big-font body { zoom: 1.13; }
 
 /* ===== Навыки ДБТ (v28) ===== */
 .skill-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ground-ph { margin: 2px 0 0; }
 .skill-item { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
 .skill-item > summary {
   display: flex; align-items: baseline; gap: 8px; padding: 11px 12px; cursor: pointer;
@@ -952,6 +948,11 @@ html.big-font body { zoom: 1.13; }
 .grow { flex: 1 1 auto; min-width: 0; }
 .card.tight { padding: 12px 14px; }
 .card.tight .row + .hint { margin-top: 8px; }
+.card.pad { padding: 14px 16px; }
+.card.pad > h3 { font-size: 16px; font-weight: 650; margin: 0 0 6px; }
+.card.pad > h3:first-child { margin-top: 0; }
+.card.pad > p { margin: 0 0 10px; }
+.card.pad > p:last-child { margin-bottom: 0; }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 8px 12px; font-size: 13.5px; border-radius: 10px; min-height: 38px; }
 .btn.critical { background: var(--bad); border-color: transparent; color: #fff; font-weight: 700; }
@@ -960,12 +961,6 @@ html.big-font body { zoom: 1.13; }
 .chips.dense .chip { padding: 5px 10px; font-size: 12.5px; min-height: 32px; }
 .chip.small { padding: 2px 8px; font-size: 12px; min-height: 0; }
 .chip.plain { cursor: default; display: inline-flex; align-items: center; gap: 4px; }
-.chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
-.chip-x {
-  border: 0; background: transparent; color: var(--muted-2); cursor: pointer;
-  width: 24px; height: 24px; border-radius: 50%; padding: 0; font-size: 15px; line-height: 1;
-}
-.chip-x:active { background: var(--bad-soft); color: var(--bad); }
 .score-row { display: flex; gap: 5px; margin-top: 6px; }
 .score-btn {
   flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0;
@@ -999,7 +994,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 .skill-card > summary { font-weight: 600; }
 .skill-card .details-body { font-size: 14px; }
 .skill-note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
-.steps { margin: 0 0 10px; padding-left: 20px; font-size: 14.5px; line-height: 1.5; }
+.steps { margin: 0 0 10px; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: var(--text); }
 .steps li { margin-bottom: 6px; }
 .phrase {
   padding: 10px 12px; margin-bottom: 8px;

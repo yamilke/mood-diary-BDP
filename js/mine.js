@@ -39,7 +39,7 @@
 
     let html = '<div class="view-head"><h1>Моё</h1></div>' + U.segSwitch('opory', '#/mine');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Тогда и сейчас</h3>' +
       '<p class="hint">Без нападок на себя: опиши старые привычки и новые, как две разные дороги.</p>' +
       '<div class="field"><label class="field-label" for="tnThen">Старое («тогда») — заставляло меня…</label>' +
@@ -49,13 +49,13 @@
       '<div class="row between" style="margin-top:8px"><span class="save-state" data-savestate></span></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Сигналы ядра</h3>' +
       '<p class="hint">Когда ядро активируется, оно больше не командует — оно подаёт знак. Эти знаки можно выучить и встречать спокойно.</p>' +
       '<textarea class="area" data-gfield="signals" rows="4" placeholder="Моё ядро обычно заставляло меня… Сейчас оно посылает сигналы: … Когда я их замечаю, я делаю…">' + U.esc(g.signals) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Где я сейчас</h3>' +
       '<p class="hint">Этапы изменений: срыв — не конец, а один из этапов. Ниже — что уместно делать на каждом.</p>' +
       '<div class="chips">' + (C().STAGES || []).map(s => {
@@ -70,7 +70,7 @@
       })() : '') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>5 типов стресса и мой план</h3>' +
       '<p class="hint">Регресс чаще всего приходит от стресса. Полезно заранее знать, какой тип у тебя сейчас и что помогает именно под него.</p>' +
       (C().STRESS_TYPES || []).map((s, i) => {
@@ -84,7 +84,7 @@
       }).join('') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Письмо себе</h3>' +
       '<p class="hint">Поздравительное письмо. Его можно перечитать в плохой день — оно про то, что ты уже сделал(а).</p>' +
       '<textarea class="area" data-slow="letter" rows="8" placeholder="Дорогой(ая) …,\nя хочу сказать, что…">' + U.esc(g.letter) + '</textarea>' +

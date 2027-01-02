@@ -11,7 +11,7 @@
 
     html += '<div class="row" style="margin-bottom:12px"><button type="button" class="btn small ghost no-print" data-print>Распечатать или сохранить в PDF</button></div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Что важно знать</h3>' +
       '<p>Пограничное расстройство — это не капризы и не манипуляция. Марша Лайнен описывала его так: у человека ' +
       '«попросту отсутствует эмоциональный кожный покров. Даже малейшее касание или движение может причинить невообразимые страдания».</p>' +
@@ -19,7 +19,7 @@
       '</div>';
 
     const setup = C().SETUP || { title: '', parts: [], missing: [] };
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>' + U.esc(setup.title) + '</h3>' +
       '<p class="hint">Пять элементов трудного разговора. Если разговор идёт плохо — почти всегда не хватает одного из них.</p>' +
       (setup.parts || []).map(p => '<div class="phrase"><b>' + p.key + ' · ' + U.esc(p.title) + '</b>' + U.esc(p.text) + '</div>').join('') +
@@ -28,17 +28,17 @@
         '<div class="kv-row"><span class="kv-key">' + U.esc(m.reply) + '</span><span class="kv-val" style="font-weight:500">' + U.esc(m.lack) + '</span></div>').join('') + '</div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Правила, которые помогают</h3>' +
       '<ol class="steps">' + (C().CLOSE_RULES || []).map(r => '<li>' + U.esc(r) + '</li>').join('') + '</ol>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Готовые фразы</h3>' +
       (C().CLOSE_PHRASES || []).map(f => '<div class="phrase">' + U.esc(f) + '</div>').join('') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Чего лучше не делать</h3>' +
       '<ul class="plain-list">' +
       '<li>Спорить с чувствами: «ничего страшного», «ты преувеличиваешь».</li>' +
@@ -49,7 +49,7 @@
       '</ul>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Про вас самих</h3>' +
       '<p>«Перемены — это реально тяжёлая работа», и она требует сил у всех. «Альтруистический эгоизм» — сначала позаботиться ' +
       'о своих базовых потребностях, иначе помогать будет нечем.</p>' +

@@ -21,18 +21,18 @@
 
     let html = '<div class="view-head"><h1>Врачу</h1></div>' + U.segSwitch('pomosh', '#/doctor');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Вопросы о терапии</h3>' +
       '<p class="hint">Отметь, что хочешь спросить на приёме. Это нормально — прийти со списком.</p>' +
       qList(C().DOCTOR_THERAPY, 't') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Вопросы о лекарствах</h3>' +
       qList(C().DOCTOR_MEDS, 'm') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Что стоит помнить про лекарства</h3>' +
       '<ul class="plain-list">' + (C().MEDS_CONS || []).map(m => '<li>' + U.esc(m) + '</li>').join('') + '</ul>' +
       '<p class="hint">Дозировки и назначения — только от врача. Здесь их нет специально.</p>' +

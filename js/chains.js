@@ -278,14 +278,14 @@
       '<span class="save-state" data-savestate></span>' +
       '</div>';
 
-    html += '<div class="card" data-chain-id="' + U.esc(chain.id) + '">' +
+    html += '<div class="card pad" data-chain-id="' + U.esc(chain.id) + '">' +
       '<div class="field"><label class="field-label" for="cTitle">Короткое название</label>' +
       '<input class="inp" id="cTitle" type="text" data-cfield="title" value="' + U.esc(chain.title || '') + '" placeholder="Например: ссора из-за опоздания"></div>' +
       '<div class="field"><label class="field-label" for="cDate">Дата события</label>' +
       '<input class="inp" id="cDate" type="date" data-cfield="date" value="' + U.esc(chain.date) + '" max="' + U.todayISO() + '"></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>1. Что было фоном</h3>' +
       '<p class="hint">Уязвимость: сон, здоровье, голод, стресс, лекарства. Не оправдание — просто честная картина.</p>' +
       chipGroupHtml(Cc.VULNERABILITY || [], chain.vuln || [], 'vuln') +
@@ -293,7 +293,7 @@
       '<textarea class="area" id="cVulnText" data-cfield="vulnerability" rows="2" placeholder="Например: мало спал(а), накопилась усталость…">' + U.esc(chain.vulnerability || '') + '</textarea></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>2. Что запустило</h3>' +
       '<p class="hint">Отметь категории триггера — так видно, что повторяется.</p>' +
       '<div class="chips">' + (Cc.TRIGGER_CATEGORIES || []).map((t, i) => {
@@ -305,7 +305,7 @@
       '<textarea class="area" id="cEvent" data-cfield="event" rows="3" placeholder="Только факты, как камера: кто что сказал, что случилось">' + U.esc(chain.event) + '</textarea></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>3. Мысли</h3>' +
       '<p class="hint">Что пронеслось в голове. Дословно, даже если стыдно.</p>' +
       '<textarea class="area" data-cfield="thoughts" rows="3" placeholder="«Я никому не нужна», «он сейчас уйдёт»">' + U.esc(chain.thoughts) + '</textarea>' +
@@ -313,7 +313,7 @@
       '<div class="details-body"><div class="kv">' + (Cc.DISTORTIONS || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>4. Эмоция</h3>' +
       '<p class="hint">Сначала та, что была в первую секунду, — она первичная. Вторичная — то, что пришло потом: стыд за слёзы, злость на себя.</p>' +
       '<div class="chips" style="margin-bottom:10px">' +
@@ -323,23 +323,23 @@
       '<textarea class="area" data-cfield="emotion" rows="3" placeholder="Что именно я чувствовал(а) и насколько сильно">' + U.esc(chain.emotions || chain.emotion || '') + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>5. Тело</h3>' +
       '<textarea class="area" data-cfield="body" rows="2" placeholder="Сжатие в груди, жар в лице, ком в горле, трясутся руки">' + U.esc(chain.body) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>6. Порыв</h3>' +
       '<p class="hint">Что хотелось сделать — до того, как сделал(а).</p>' +
       '<textarea class="area" data-cfield="urge" rows="2" placeholder="Закричать, уйти, написать десять сообщений, порезать себя">' + U.esc(chain.urge) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>7. Действие</h3>' +
       '<textarea class="area" data-cfield="action" rows="2" placeholder="Что я сделал(а) на самом деле">' + U.esc(chain.action) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>8. Что это дало и чего стоило</h3>' +
       '<p class="hint">Главный вопрос разбора: что стало легче сразу и чем это обернулось потом.</p>' +
       '<div class="field"><label class="field-label" for="cGain">Сразу стало легче, потому что…</label>' +
@@ -348,7 +348,7 @@
       '<textarea class="area" id="cCost" data-cfield="longCost" rows="2" placeholder="стыда, ссоры, шрамов, доверия">' + U.esc(chain.longCost || '') + '</textarea></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>9. Что защищало</h3>' +
       '<p class="hint">Защитные механизмы включаются, чтобы не чувствовать слишком много. Здесь нет «плохих» — есть те, что дорого стоят.</p>' +
       '<div class="section-title" style="margin:2px 0 6px">Дорого обходятся</div>' +
@@ -359,7 +359,7 @@
       '<div class="details-body"><div class="kv">' + (Cc.DEFENSE_GOOD || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500;max-width:60%">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>10. Навык и следующий шаг</h3>' +
       '<div class="field"><label class="field-label" for="cSkill">Что помогло или могло бы помочь</label>' +
       '<textarea class="area" id="cSkill" data-cfield="skill" rows="2" placeholder="Подышать, выйти на улицу, позвонить, проверить факты">' + U.esc(chain.skill) + '</textarea></div>' +

@@ -532,7 +532,6 @@ html.simple-mode .tab[data-route="triad"] { display: none; }
   -webkit-backdrop-filter: saturate(1.6) blur(20px);
   border-top: 1px solid var(--line);
 }
-[hidden] { display: none !important; }
 
 .tab {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -694,8 +693,6 @@ a.btn { text-decoration: none; }
 .report-actions { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
 .report-actions .btn { flex: 1; min-width: 120px; }
 .file-btn { position: relative; }
-.steps { margin: 0; padding-left: 20px; font-size: 14.5px; color: var(--text); }
-.steps li { margin-bottom: 8px; }
 .kbd { display: inline-block; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 6px; font-size: 12px; }
 
 /* ===== Отчёт ===== */
@@ -797,8 +794,6 @@ html.big-font body { zoom: 1.13; }
 .plan-field { margin-top: 10px; }
 .plan-field:first-child { margin-top: 0; }
 .plan-contact .inp { flex: 1; }
-.plan-phrases { margin: 0 0 10px; padding-left: 20px; list-style: disc; }
-.plan-phrases li { border-bottom: 0; padding: 3px 0; }
 .plan-note { margin-top: 2px; }
 
 /* ===== Экран «Стало тяжело» ===== */
@@ -909,6 +904,7 @@ html.big-font body { zoom: 1.13; }
 
 /* ===== Навыки ДБТ (v28) ===== */
 .skill-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ground-ph { margin: 2px 0 0; }
 .skill-item { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
 .skill-item > summary {
   display: flex; align-items: baseline; gap: 8px; padding: 11px 12px; cursor: pointer;
@@ -970,6 +966,11 @@ html.big-font body { zoom: 1.13; }
 .grow { flex: 1 1 auto; min-width: 0; }
 .card.tight { padding: 12px 14px; }
 .card.tight .row + .hint { margin-top: 8px; }
+.card.pad { padding: 14px 16px; }
+.card.pad > h3 { font-size: 16px; font-weight: 650; margin: 0 0 6px; }
+.card.pad > h3:first-child { margin-top: 0; }
+.card.pad > p { margin: 0 0 10px; }
+.card.pad > p:last-child { margin-bottom: 0; }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 8px 12px; font-size: 13.5px; border-radius: 10px; min-height: 38px; }
 .btn.critical { background: var(--bad); border-color: transparent; color: #fff; font-weight: 700; }
@@ -978,12 +979,6 @@ html.big-font body { zoom: 1.13; }
 .chips.dense .chip { padding: 5px 10px; font-size: 12.5px; min-height: 32px; }
 .chip.small { padding: 2px 8px; font-size: 12px; min-height: 0; }
 .chip.plain { cursor: default; display: inline-flex; align-items: center; gap: 4px; }
-.chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
-.chip-x {
-  border: 0; background: transparent; color: var(--muted-2); cursor: pointer;
-  width: 24px; height: 24px; border-radius: 50%; padding: 0; font-size: 15px; line-height: 1;
-}
-.chip-x:active { background: var(--bad-soft); color: var(--bad); }
 .score-row { display: flex; gap: 5px; margin-top: 6px; }
 .score-btn {
   flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0;
@@ -1017,7 +1012,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 .skill-card > summary { font-weight: 600; }
 .skill-card .details-body { font-size: 14px; }
 .skill-note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
-.steps { margin: 0 0 10px; padding-left: 20px; font-size: 14.5px; line-height: 1.5; }
+.steps { margin: 0 0 10px; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: var(--text); }
 .steps li { margin-bottom: 6px; }
 .phrase {
   padding: 10px 12px; margin-bottom: 8px;
@@ -1390,40 +1385,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</div>';
   }
 
-  /**
-   * Чипы выбора: встроенные варианты + свои (их можно убрать крестиком).
-   * opts: { key, base, custom, selected, attr, valAttr, path, placeholder, addInput }
-   */
-  function chipsHtml(opts) {
-    const attr = opts.attr || 'data-chip';
-    const valAttr = opts.valAttr || 'data-val';
-    const sel = opts.selected || [];
-    const base = opts.base || [];
-    const custom = opts.custom || [];
-    let html = '<div class="chips dense">';
-    for (const v of base) {
-      const on = sel.indexOf(v) >= 0;
-      html += '<button type="button" class="chip' + (on ? ' is-on' : '') + '" ' +
-        attr + '="' + esc(opts.path) + '" ' + valAttr + '="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        esc(opts.labelOf ? opts.labelOf(v) : v) + '</button>';
-    }
-    for (const v of custom) {
-      if (base.indexOf(v) >= 0) continue;
-      const on = sel.indexOf(v) >= 0;
-      html += '<span class="chip-wrap">' +
-        '<button type="button" class="chip' + (on ? ' is-on' : '') + '" ' +
-        attr + '="' + esc(opts.path) + '" ' + valAttr + '="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(v) + '</button>' +
-        '<button type="button" class="chip-x" data-cdel="' + esc(opts.key) + '" data-cdel-val="' + esc(v) + '" aria-label="Убрать вариант из списка">×</button>' +
-        '</span>';
-    }
-    html += '</div>';
-    if (opts.addInput !== false) {
-      html += '<div class="row" style="margin-top:8px">' +
-        '<input class="inp grow" type="text" maxlength="60" data-cadd-input="' + esc(opts.key) + '" placeholder="' + esc(opts.placeholder || 'Свой вариант') + '" aria-label="Свой вариант">' +
-        '<button type="button" class="btn small" data-cadd="' + esc(opts.key) + '">Добавить</button></div>';
-    }
-    return html;
-  }
 
   /**
    * Перед печатью: поля ввода и многострочные поля заменяются обычным текстом,
@@ -1452,11 +1413,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
   /** Разделы-режимы внутри одной вкладки. */
   const SEGMENTS = {
-    itogi: [
-      { route: '#/analysis', label: 'Мне' },
-      { route: '#/report', label: 'Врачу' },
-      { route: '#/visits', label: 'Приёмы' }
-    ],
     istoriya: [
       { route: '#/history', label: 'Дни' },
       { route: '#/analysis', label: 'Итоги' },
@@ -1495,7 +1451,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     SEGMENTS, segSwitch,
     trashIcon, saveStateText, hiddenTagsOf, daynavHtml,
-    scoreRow, scaleHtml, chipsHtml, preparePrint,
+    scoreRow, scaleHtml, preparePrint,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,
@@ -1835,17 +1791,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
   'use strict';
   const D = (window.D = window.D || {});
 
-  /* ---------- шкала использования навыков 0–7 (дневниковая карта ДПТ, Кёрнер гл. 6) ---------- */
-  const SKILL_USAGE = [
-    { v: 0, label: 'не думал(а) о навыке' },
-    { v: 1, label: 'думал(а), но не хотел(а)' },
-    { v: 2, label: 'думал(а), хотел(а), но не использовал(а)' },
-    { v: 3, label: 'пытался(ась), не получилось' },
-    { v: 4, label: 'мог(ла), но не помогло' },
-    { v: 5, label: 'мог(ла), и помогло' },
-    { v: 6, label: 'не пытался(ась), и не помогло' },
-    { v: 7, label: 'не собирался(ась), а оно помогло само' }
-  ];
 
   /* ---------- 23 навыка дневниковой карты ---------- */
   const DIARY_SKILLS = [
@@ -2196,16 +2141,19 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       lead: 'Сначала снизить накал, потом думать. Тренировать лучше в спокойствии — «куй железо, пока холодно».',
       skills: [
         {
+          id: 'tipp',
+          crisis: 1,
           title: 'TIPP — быстро снизить накал',
           tag: 'когда «сейчас взорвусь»',
           steps: [
             'Температура: холодная вода на лицо или прохладный компресс на 30 секунд.',
             'Интенсивная нагрузка: 10–15 минут быстрой ходьбы, приседаний или танцев.',
             'Дыхание: выдох длиннее вдоха (вдох 4 — выдох 6), 1–3 минуты.',
-            'Парное расслабление: напряги мышцы на 5–10 секунд и отпусти — руки, ноги, плечи, живот.'
+            'Расслабление мышц: напряги мышцы на 5–10 секунд и отпусти — руки, ноги, плечи, живот.'
           ]
         },
         {
+          id: 'stop',
           title: 'СТОП',
           tag: 'когда уже тянет действовать',
           steps: [
@@ -2216,6 +2164,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'accepts',
+          crisis: 2,
           title: 'ACCEPTS — переключиться на время',
           tag: 'когда мысли крутятся по кругу',
           steps: [
@@ -2229,6 +2179,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'senses',
+          crisis: 3,
           title: 'Самоуспокоение пятью чувствами',
           tag: 'когда нужно вернуться в тело',
           steps: [
@@ -2240,12 +2192,14 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'improve',
+          crisis: 7,
           title: 'IMPROVE — пережить то, что нельзя изменить',
           tag: 'когда ситуация остаётся',
           steps: [
             'Представление: мысленно перенесись в безопасное место.',
             'Смысл: найди в происходящем хоть какой-то смысл или урок.',
-            'Молитва: «дай мне силы принять то, что я не могу изменить».',
+            'Обращение: скажи своими словами то, что на душе.',
             'Расслабление: напряги и отпусти мышцы по очереди.',
             'Одно в моменте: делай одно дело, полностью в нём.',
             'Отпуск на время: дай себе паузу от проблемы на 20 минут.',
@@ -2253,17 +2207,22 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'acceptance',
+          crisis: 6,
           title: 'Радикальное принятие',
           tag: 'когда борешься с фактом',
           steps: [
             'Признай факт: «это уже произошло, и это правда».',
             'Перестань спорить с реальностью: борьба не меняет прошлое.',
             'Повторяй: «я принимаю это, потому что это уже так».',
-            'Реши, что делать дальше, исходя из того, что есть.'
+            'Реши, что делать дальше, исходя из того, что есть.',
+            'Повторяй: «Это больно, и я могу это выдержать».'
           ],
           note: 'Принимать — не значит соглашаться или сдаваться. Это значит перестать тратить силы на «так не должно быть».'
         },
         {
+          id: 'proscons',
+          crisis: 8,
           title: 'За и против',
           tag: 'когда порыв тянет',
           steps: [
@@ -2282,6 +2241,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       lead: 'Эмоция не враг. Задача — понять, какая она, и решить, что с ней делать.',
       skills: [
         {
+          id: 'opposite',
+          crisis: 4,
           title: 'Противоположное действие',
           tag: 'когда эмоция тянет в сторону',
           steps: [
@@ -2293,6 +2254,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'facts',
+          crisis: 5,
           title: 'Проверка фактов',
           tag: 'когда мысль звучит как правда',
           steps: [
@@ -2304,6 +2267,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'primary',
           title: 'Первичная и вторичная эмоция',
           tag: 'когда злишься на свою злость',
           steps: [
@@ -2315,6 +2279,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           note: 'Кёрнер: вторичные эмоции работают как избегание. Пока борешься со стыдом за слёзы, сами слёзы не прожиты.'
         },
         {
+          id: 'please',
+          crisis: 12,
           title: 'PLEASE — позаботиться о базе',
           tag: 'когда «всё плохо» без причины',
           steps: [
@@ -2326,6 +2292,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'goodexp',
           title: 'Хороший опыт',
           tag: 'когда хорошего не замечаешь',
           steps: [
@@ -2343,6 +2310,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       lead: 'Быть здесь и сейчас и удерживать две правды одновременно: «да, и…».',
       skills: [
         {
+          id: 'wise',
           title: 'Здравый ум',
           tag: 'когда решаешь на эмоциях',
           steps: [
@@ -2353,7 +2321,9 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
-          title: 'Наблюдать, описывать, участвовать',
+          id: 'mindfulness',
+          crisis: 14,
+          title: 'Осознанность — быть здесь и сейчас',
           tag: 'когда мысли унесли',
           steps: [
             'Наблюдай: заметь, что происходит, не называя хорошим или плохим.',
@@ -2363,6 +2333,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'onething',
           title: 'Одно дело за раз',
           tag: 'когда всё сразу',
           steps: [
@@ -2373,6 +2344,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'effective',
           title: 'Эффективность',
           tag: 'когда важнее быть правым',
           steps: [
@@ -2383,6 +2355,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'dialectic',
           title: 'Диалектика: «Да, и…»',
           tag: 'когда выбор «или-или»',
           steps: [
@@ -2393,6 +2366,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'values',
           title: 'Ценности и шаг по ним',
           tag: 'когда непонятно, зачем всё это',
           steps: [
@@ -2404,6 +2378,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           note: 'Это не «стать лучше», а «жить по тому, что важно». Даже маленькое действие по ценности снижает пустоту.'
         },
         {
+          id: 'breath325',
           title: 'Дыхание 3-2-5-2',
           tag: 'когда нужно успокоиться быстро',
           steps: [
@@ -2414,6 +2389,31 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'breathing',
+          crisis: 16,
+          title: 'Дыхание 4–4–4–4',
+          tag: '1–3 минуты',
+          steps: [
+            'Вдох 4 секунды — задержка 4 — выдох 4 — задержка 4.',
+            'Дыши спокойно, без усилия.',
+            'Если закружилась голова — вернись к обычному дыханию.'
+          ]
+        },
+        {
+          id: 'grounding',
+          crisis: 17,
+          title: 'Заземление 5–4–3–2–1',
+          tag: 'вернуться в «здесь и сейчас»',
+          steps: [
+            'Назови 5 вещей, которые видишь.',
+            '4 вещи, которые можешь потрогать.',
+            '3 звука, которые слышишь.',
+            '2 запаха, которые чувствуешь.',
+            '1 вкус, который чувствуешь.'
+          ]
+        },
+        {
+          id: 'box',
           title: '«В коробку»',
           tag: 'когда мысль не отпускает',
           steps: [
@@ -2431,6 +2431,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       lead: 'Просить, отказывать и держать границу — конкретными фразами.',
       skills: [
         {
+          id: 'dearman',
+          crisis: 9,
           title: 'DEAR MAN — попросить',
           tag: 'когда нужно о чём-то попросить',
           steps: [
@@ -2443,6 +2445,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'give',
+          crisis: 10,
           title: 'GIVE — сохранить отношения',
           tag: 'когда важнее не испортить',
           steps: [
@@ -2453,6 +2457,8 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'fast',
+          crisis: 11,
           title: 'FAST — сохранить самоуважение',
           tag: 'когда давят',
           steps: [
@@ -2463,6 +2469,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'boundaries',
           title: 'Границы и «заезженная пластинка»',
           tag: 'когда не слышат',
           steps: [
@@ -2473,6 +2480,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           ]
         },
         {
+          id: 'setup',
           title: 'SET-UP — трудный разговор',
           tag: 'для разговора с близким',
           steps: [
@@ -2485,6 +2493,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           note: 'Если человек отвечает «тебе всё равно» — не хватило Поддержки. «Ты не знаешь, каково мне» — не хватило Сочувствия. Обещал и сорвался — не хватило Правды.'
         },
         {
+          id: 'repair',
           title: 'Починка после ссоры',
           tag: 'когда уже наговорили лишнего',
           steps: [
@@ -2504,19 +2513,25 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       lead: 'Признать, что чувства человека имеют смысл. В первую очередь — свои собственные.',
       skills: [
         {
+          id: 'validation',
+          crisis: 13,
           title: 'Шесть уровней валидации',
           tag: 'для себя и для близкого',
           steps: [
-            'Слушать внимательно, без оценок и советов.',
-            'Точно пересказать: «ты сказал(а), что…» — и проверить.',
-            'Назвать невысказанное: «похоже, ты злишься и боишься одновременно».',
-            'Объяснить смысл из прошлого опыта: «после такого раньше было страшно».',
-            'Найти смысл в текущих обстоятельствах: «в твоей ситуации это логично».',
-            'Быть искренним(ей): «мне правда жаль, что так вышло».'
+            'Слушай внимательно, без оценок и советов.',
+            'Повтори своими словами то, что услышал(а), — и проверь.',
+            'Назови чувство, которое не названо вслух: «похоже, тебе страшно».',
+            'Признай: это имеет смысл с учётом прошлого опыта.',
+            'Признай: это имеет смысл сейчас, в этих обстоятельствах.',
+            'Будь искренним(ей): говори то, что правда чувствуешь.',
+            'Себе: «Мне больно, и это понятно». «Я имею право на эти чувства».',
+            'Фразы близкому: «Я понимаю, почему тебе так тяжело». «Твои чувства имеют смысл».',
+            'Валидация не значит согласие — значит «я рядом и слышу».'
           ],
           note: 'Кёрнер: валидировать обоснованное и не подтверждать необоснованное. Иначе «валидация наподобие того, как вы бросаете голодной собаке кость» не сработает.'
         },
         {
+          id: 'validation2',
           title: 'Вместо «я не должна так чувствовать»',
           tag: 'когда стыдно за эмоцию',
           steps: [
@@ -2534,10 +2549,12 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       lead: 'Когда слова не находят места, их нужно выпустить наружу.',
       skills: [
         {
-          title: 'Дневник для выпускания пара',
+          id: 'write',
+          crisis: 15,
+          title: 'Выговориться на бумаге',
           tag: 'когда внутри кипит',
           steps: [
-            'Уединённое место, 10–15 минут.',
+            'Уйди туда, где можно писать или говорить без свидетелей, — 10–15 минут.',
             'Пиши или наговаривай без правок и цензуры, пока не кончатся слова.',
             'Не перечитывай и не оценивай написанное.',
             'В конце — один маленький шаг на сегодня.'
@@ -2545,6 +2562,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
           note: 'Подсказки: «я был(а) под воздействием триггера, когда…», «прямо сейчас я чувствую…», «в конце концов, я хочу…», «эта ситуация вызвала… из прошлого».'
         },
         {
+          id: 'list',
           title: 'Список того, что хочется высказать',
           tag: 'когда не с кем поговорить',
           steps: [
@@ -2558,28 +2576,14 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
     }
   ];
 
-  /* ---------- дыхание ---------- */
-  const BREATHS = [
-    { id: 'box', title: 'Квадрат 4-4-4-4', desc: 'Вдох 4 — задержка 4 — выдох 4 — задержка 4.', phases: [['Вдох', 4], ['Задержка', 4], ['Выдох', 4], ['Задержка', 4]] },
-    { id: 'long', title: 'Длинный выдох 4-6', desc: 'Вдох 4 — выдох 6. Самый простой способ снизить накал.', phases: [['Вдох', 4], ['Выдох', 6]] },
-    { id: 'slow', title: 'Замедление до 6', desc: 'Считай до шести между вдохами; если выдох короткий — до восьми. Из «Совладания», гл. 12.', phases: [['Вдох', 3], ['Выдох', 6]] }
-  ];
-
-  const GROUND_54321 = [
-    { n: 5, text: 'вещей, которые видишь' },
-    { n: 4, text: 'вещи, которые можешь потрогать' },
-    { n: 3, text: 'звука, которые слышишь' },
-    { n: 2, text: 'запаха, которые чувствуешь' },
-    { n: 1, text: 'вкус, который чувствуешь' }
-  ];
 
   D.content = {
-    SKILL_USAGE, DIARY_SKILLS, EMOTIONS, URGES, VULNERABILITY,
+    DIARY_SKILLS, EMOTIONS, URGES, VULNERABILITY,
     TRIGGER_CATEGORIES, DEFENSE_BAD, DEFENSE_GOOD,
     BELIEFS_BAD, BELIEFS_GOOD, DISTORTIONS, LOVE_PAIRS, STRESS_TYPES, STAGES,
     REASONS_LIVE, SAFE_PLACES, EARLY_SIGNS,
     SETUP, CLOSE_RULES, CLOSE_PHRASES, DOCTOR_THERAPY, DOCTOR_MEDS, MEDS_CONS,
-    SKILL_GROUPS, BREATHS, GROUND_54321
+    SKILL_GROUPS
   };
 })();
 
@@ -3438,7 +3442,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
   /* ---------- store ---------- */
 
   const store = {
-    KEY, VERSION,
     state: null,
     lastSaveOk: true,
     loadCorrupt: false,
@@ -3491,10 +3494,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       if (startFresh) {
         try { localStorage.removeItem(KEY); } catch (e) {}
       }
-    },
-
-    clearBroken() {
-      try { localStorage.removeItem(KEY + '.broken'); } catch (e) {}
     },
 
     migrate(parsed) {
@@ -3605,20 +3604,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       return this.save();
     },
 
-    deleteDay(iso) {
-      if (this.state && this.state.entries) delete this.state.entries[iso];
-      return this.save();
-    },
-
-    previousDate(iso, maxBack) {
-      const limit = maxBack || 30;
-      for (let i = 1; i <= limit; i++) {
-        const d = U.addDays(iso, -i);
-        if (this.hasEntry(d)) return d;
-      }
-      return null;
-    },
-
     /* ---------- приёмы у врача ---------- */
 
     visits() {
@@ -3711,35 +3696,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       const base = normalizeGround(this.state && this.state.ground);
       const p = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
       this.state.ground = normalizeGround(Object.assign({}, base, p));
-      return this.save();
-    },
-
-    /* ---------- свои варианты чипов ---------- */
-
-    custom(key) {
-      const list = this.state && this.state.custom ? this.state.custom[key] : null;
-      return Array.isArray(list) ? list.slice() : [];
-    },
-
-    addCustom(key, val) {
-      const s = String(val == null ? '' : val).trim().slice(0, 60);
-      if (!s) return false;
-      if (!this.state.custom) this.state.custom = {};
-      const list = this.state.custom[key] || (this.state.custom[key] = []);
-      const k = U.tagKey(s);
-      if (list.some(v => U.tagKey(v) === k)) return false;
-      list.push(s);
-      return this.save();
-    },
-
-    delCustom(key, val) {
-      const list = this.state && this.state.custom ? this.state.custom[key] : null;
-      if (!Array.isArray(list)) return false;
-      const k = U.tagKey(val);
-      const i = list.findIndex(v => U.tagKey(v) === k);
-      if (i < 0) return false;
-      list.splice(i, 1);
-      if (!list.length) delete this.state.custom[key];
       return this.save();
     },
 
@@ -3995,8 +3951,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
     blankEntry, normalizeEntry, entryHasContent,
     blankVisit, normalizeVisit,
     blankChain, normalizeChain, chainHasContent,
-    blankPlan: defaultPlan, normalizePlan, planHasContent,
-    defaultGround, normalizeGround, normalizeCustom
+    blankPlan: defaultPlan, normalizePlan, planHasContent
   };
 })();
 
@@ -8538,7 +8493,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
   D.views = D.views || {};
   D.views.analysis = { render: renderAnalysis };
   D.views.report = { render: renderReport };
-  D.textReport = textReport;
 })();
 
 </script>
@@ -8943,14 +8897,14 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<span class="save-state" data-savestate></span>' +
       '</div>';
 
-    html += '<div class="card" data-chain-id="' + U.esc(chain.id) + '">' +
+    html += '<div class="card pad" data-chain-id="' + U.esc(chain.id) + '">' +
       '<div class="field"><label class="field-label" for="cTitle">Короткое название</label>' +
       '<input class="inp" id="cTitle" type="text" data-cfield="title" value="' + U.esc(chain.title || '') + '" placeholder="Например: ссора из-за опоздания"></div>' +
       '<div class="field"><label class="field-label" for="cDate">Дата события</label>' +
       '<input class="inp" id="cDate" type="date" data-cfield="date" value="' + U.esc(chain.date) + '" max="' + U.todayISO() + '"></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>1. Что было фоном</h3>' +
       '<p class="hint">Уязвимость: сон, здоровье, голод, стресс, лекарства. Не оправдание — просто честная картина.</p>' +
       chipGroupHtml(Cc.VULNERABILITY || [], chain.vuln || [], 'vuln') +
@@ -8958,7 +8912,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<textarea class="area" id="cVulnText" data-cfield="vulnerability" rows="2" placeholder="Например: мало спал(а), накопилась усталость…">' + U.esc(chain.vulnerability || '') + '</textarea></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>2. Что запустило</h3>' +
       '<p class="hint">Отметь категории триггера — так видно, что повторяется.</p>' +
       '<div class="chips">' + (Cc.TRIGGER_CATEGORIES || []).map((t, i) => {
@@ -8970,7 +8924,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<textarea class="area" id="cEvent" data-cfield="event" rows="3" placeholder="Только факты, как камера: кто что сказал, что случилось">' + U.esc(chain.event) + '</textarea></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>3. Мысли</h3>' +
       '<p class="hint">Что пронеслось в голове. Дословно, даже если стыдно.</p>' +
       '<textarea class="area" data-cfield="thoughts" rows="3" placeholder="«Я никому не нужна», «он сейчас уйдёт»">' + U.esc(chain.thoughts) + '</textarea>' +
@@ -8978,7 +8932,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<div class="details-body"><div class="kv">' + (Cc.DISTORTIONS || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>4. Эмоция</h3>' +
       '<p class="hint">Сначала та, что была в первую секунду, — она первичная. Вторичная — то, что пришло потом: стыд за слёзы, злость на себя.</p>' +
       '<div class="chips" style="margin-bottom:10px">' +
@@ -8988,23 +8942,23 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<textarea class="area" data-cfield="emotion" rows="3" placeholder="Что именно я чувствовал(а) и насколько сильно">' + U.esc(chain.emotions || chain.emotion || '') + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>5. Тело</h3>' +
       '<textarea class="area" data-cfield="body" rows="2" placeholder="Сжатие в груди, жар в лице, ком в горле, трясутся руки">' + U.esc(chain.body) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>6. Порыв</h3>' +
       '<p class="hint">Что хотелось сделать — до того, как сделал(а).</p>' +
       '<textarea class="area" data-cfield="urge" rows="2" placeholder="Закричать, уйти, написать десять сообщений, порезать себя">' + U.esc(chain.urge) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>7. Действие</h3>' +
       '<textarea class="area" data-cfield="action" rows="2" placeholder="Что я сделал(а) на самом деле">' + U.esc(chain.action) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>8. Что это дало и чего стоило</h3>' +
       '<p class="hint">Главный вопрос разбора: что стало легче сразу и чем это обернулось потом.</p>' +
       '<div class="field"><label class="field-label" for="cGain">Сразу стало легче, потому что…</label>' +
@@ -9013,7 +8967,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<textarea class="area" id="cCost" data-cfield="longCost" rows="2" placeholder="стыда, ссоры, шрамов, доверия">' + U.esc(chain.longCost || '') + '</textarea></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>9. Что защищало</h3>' +
       '<p class="hint">Защитные механизмы включаются, чтобы не чувствовать слишком много. Здесь нет «плохих» — есть те, что дорого стоят.</p>' +
       '<div class="section-title" style="margin:2px 0 6px">Дорого обходятся</div>' +
@@ -9024,7 +8978,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<div class="details-body"><div class="kv">' + (Cc.DEFENSE_GOOD || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500;max-width:60%">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>10. Навык и следующий шаг</h3>' +
       '<div class="field"><label class="field-label" for="cSkill">Что помогло или могло бы помочь</label>' +
       '<textarea class="area" id="cSkill" data-cfield="skill" rows="2" placeholder="Подышать, выйти на улицу, позвонить, проверить факты">' + U.esc(chain.skill) + '</textarea></div>' +
@@ -9437,6 +9391,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
   const D = (window.D = window.D || {});
   const U = D.util;
   const S = () => D.store;
+  const C = () => D.content || {};
 
   const PHASES = [
     { key: 'in', label: 'Вдох', sec: 4 },
@@ -9451,201 +9406,6 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
     { n: 3, text: 'звука, которые слышишь', ph: 'Например: шум улицы, своё дыхание…', many: '3 звука, которые слышишь' },
     { n: 2, text: 'запаха, которые чувствуешь', ph: 'Например: кофе, свежий воздух…', many: '2 запаха, которые чувствуешь' },
     { n: 1, text: 'вкус, который чувствуешь', ph: 'Например: вода, чай…', many: '1 вкус, который чувствуешь' }
-  ];
-
-  // Навыки ДБТ: кратко и по шагам, без специальных терминов там, где можно проще.
-  const SKILLS = [
-    {
-      title: 'TIPP — быстро снизить накал',
-      tag: 'когда «сейчас взорвусь»',
-      steps: [
-        'Температура: холодная вода на лицо или прохладный компресс на 30 секунд.',
-        'Интенсивная нагрузка: 10–15 минут быстрой ходьбы, приседаний или танцев.',
-        'Дыхание: выдох длиннее вдоха (например, вдох 4 — выдох 6).',
-        'Расслабление: напряги мышцы на 5 секунд и отпусти — по очереди руки, ноги, плечи.'
-      ]
-    },
-    {
-      title: 'ACCEPTS — переключиться на время',
-      tag: 'когда мысли крутятся по кругу',
-      steps: [
-        'Занятие: что-то, что требует рук или внимания.',
-        'Помощь другому: маленькое доброе дело.',
-        'Сравнение: вспомни момент, когда было так же тяжело, — и что помогло.',
-        'Эмоции: фильм, музыка, книга — вызвать другое чувство.',
-        'Вытеснение: мысленно поставь тяжёлую мысль «на полку до завтра».',
-        'Мысли: считай, вспоминай список, решай простую задачу.',
-        'Ощущения: ледяная вода, кислый вкус, сильный запах — на 1–2 минуты.'
-      ]
-    },
-    {
-      title: 'Самоуспокоение пятью чувствами',
-      tag: 'когда нужно «вернуться в тело»',
-      steps: [
-        'Зрение: найди 5 приятных глазу вещей.',
-        'Слух: включи музыку, звуки природы, шум дождя.',
-        'Вкус: медленно выпей чай, съешь что-то с ярким вкусом.',
-        'Запах: кофе, мята, любимые духи.',
-        'Осязание: плед, тёплый душ, мягкая игрушка, прохладная стена.'
-      ]
-    },
-    {
-      title: 'Противоположное действие',
-      tag: 'когда эмоция тянет в сторону',
-      steps: [
-        'Страх тянет спрятаться — сделай маленький шаг навстречу.',
-        'Стыд тянет молчать — скажи правду близкому или запиши её.',
-        'Грусть тянет лежать — встань и сделай одно маленькое дело.',
-        'Гнев тянет напасть — говори мягче и тише, чем хочется.',
-        'Важно: делай не «через силу», а на один маленький шаг.'
-      ]
-    },
-    {
-      title: 'Проверка фактов',
-      tag: 'когда мысль звучит как правда',
-      steps: [
-        'Что произошло на самом деле — как камера, без оценок?',
-        'Какую мысль я добавил(а) к фактам?',
-        'Какие доказательства за неё и какие против?',
-        'Как бы объяснил(а) это добрый друг?',
-        'Что я могу сделать, исходя из фактов, а не из страха?'
-      ]
-    },
-    {
-      title: 'Радикальное принятие',
-      tag: 'когда борешься с тем, что уже случилось',
-      steps: [
-        'Реальность уже произошла — спорить с ней бесполезно и больно.',
-        'Не нужно одобрять. Достаточно признать: «это так».',
-        'Спроси: «Что я всё ещё делаю, чтобы это было не так?»',
-        'Вернись к тому, на что можешь повлиять сегодня.',
-        'Повторяй: «Это больно, и я могу это выдержать».'
-      ]
-    },
-    {
-      title: 'IMPROVE — пережить то, что нельзя изменить',
-      tag: 'когда больно и ничего не меняется',
-      steps: [
-        'Образы: представь место, где тебе спокойно и безопасно.',
-        'Смысл: спроси себя, чему это может научить — не сразу, а потом.',
-        'Обращение: скажи своими словами то, что на душе.',
-        'Расслабление: выдох длиннее вдоха, тёплый душ, плед.',
-        'Одно дело сейчас: займись одним простым делом целиком.',
-        'Перерыв: на 10 минут выйди из ситуации — вода, прогулка.',
-        'Поощрение: скажи себе «я справляюсь», сделай что-то приятное.'
-      ]
-    },
-    {
-      title: 'За и против',
-      tag: 'когда тянет сделать по-старому',
-      steps: [
-        'Что будет, если поддаться порыву — сейчас и через день?',
-        'Что будет, если переждать волну — сейчас и через день?',
-        'Что я теряю и что получаю в каждом варианте?',
-        'Выбери не «правильно», а то, что лучше для меня в долгую.'
-      ]
-    },
-    {
-      title: 'DEAR MAN — попросить о важном',
-      tag: 'когда нужно сказать о своих потребностях',
-      steps: [
-        'Опиши ситуацию фактами.',
-        'Вырази чувства: «мне обидно, когда…».',
-        'Попроси конкретно и прямо.',
-        'Скажи, что будет хорошо для вас обоих.',
-        'Держи фокус: не уходи в старые обиды.',
-        'Говори уверенно, но не агрессивно.',
-        'Будь готов(а) к компромиссу.'
-      ]
-    },
-    {
-      title: 'GIVE — сохранить отношения',
-      tag: 'когда разговор важен',
-      steps: [
-        'Будь мягким(ой): без обвинений и «ты всегда».',
-        'Проявляй интерес: спрашивай и слушай.',
-        'Признавай чувства другого: «понимаю, почему тебе так».',
-        'Лёгкая манера: без давления и сарказма.'
-      ]
-    },
-    {
-      title: 'FAST — сохранить себя',
-      tag: 'чтобы не потерять себя в разговоре',
-      steps: [
-        'Будь справедлив(а) — к себе и другому.',
-        'Не извиняйся за то, что имеешь право просить.',
-        'Придерживайся своих ценностей.',
-        'Говори правду, без преувеличений.'
-      ]
-    },
-    {
-      title: 'PLEASE — забота о теле',
-      tag: 'основа устойчивости',
-      steps: [
-        'Лечи то, что болит, и принимай лекарства как назначено.',
-        'Ешь регулярно, не пропуская.',
-        'Избегай алкоголя и веществ — они усиливают качели.',
-        'Спи достаточно и в одно время.',
-        'Двигайся каждый день хотя бы немного.'
-      ]
-    },
-    {
-      title: 'Валидация — себе и близким',
-      tag: 'когда хочется сказать «да что тут такого»',
-      steps: [
-        'Слушай внимательно, без оценок и советов.',
-        'Повтори своими словами то, что услышал(а).',
-        'Назови чувство, которое не названо вслух: «похоже, тебе страшно».',
-        'Признай: это имеет смысл с учётом прошлого опыта.',
-        'Признай: это имеет смысл сейчас, в этих обстоятельствах.',
-        'Будь искренним(ей): говори то, что правда чувствуешь.',
-        'Себе: «Мне больно, и это понятно». «Я имею право на эти чувства».',
-        'Фразы близкому: «Я понимаю, почему тебе так тяжело». «Твои чувства имеют смысл».',
-        'Валидация не значит согласие — значит «я рядом и слышу».'
-      ]
-    },
-    {
-      title: 'Осознанность — быть здесь и сейчас',
-      tag: 'основа всех навыков',
-      steps: [
-        'Замечай: что вижу, слышу, чувствую в теле прямо сейчас.',
-        'Опиши словами: «я вижу окно», «я чувствую тяжесть в груди».',
-        'Делай одно дело за раз и замечай, как ты это делаешь.',
-        'Без оценок: «это есть» вместо «это ужасно» или «это глупо».',
-        'Делай то, что работает: спроси «что поможет сейчас?».'
-      ]
-    },
-    {
-      title: 'Выговориться на бумаге',
-      tag: 'когда распирает от слов и чувств',
-      steps: [
-        'Уйди туда, где можно писать или говорить без свидетелей.',
-        'Выпиши или наговори в заметки всё, что приходит в голову, — без правок и цензуры.',
-        'Не думай о грамотности и порядке: просто выплесни.',
-        'Пиши, пока слова не кончатся.',
-        'Потом выбери одно небольшое действие, которое поможет.'
-      ]
-    },
-    {
-      title: 'Дыхание 4–4–4–4',
-      tag: '1–3 минуты',
-      steps: [
-        'Вдох 4 секунды — задержка 4 — выдох 4 — задержка 4.',
-        'Дыши спокойно, без усилия.',
-        'Если закружилась голова — вернись к обычному дыханию.'
-      ]
-    },
-    {
-      title: 'Заземление 5–4–3–2–1',
-      tag: 'вернуться в «здесь и сейчас»',
-      steps: [
-        'Назови 5 вещей, которые видишь.',
-        '4 вещи, которые можешь потрогать.',
-        '3 звука, которые слышишь.',
-        '2 запаха, которые чувствуешь.',
-        '1 вкус, который чувствуешь.'
-      ]
-    }
   ];
 
   let breathMinutes = 1;
@@ -9762,8 +9522,16 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
     return out.join('');
   }
 
+  function crisisSkills() {
+    const out = [];
+    (C().SKILL_GROUPS || []).forEach(g => (g.skills || []).forEach(s => {
+      if (s.crisis) out.push(s);
+    }));
+    return out.sort((a, b) => a.crisis - b.crisis);
+  }
+
   function skillsHtml() {
-    return '<div class="skill-list">' + SKILLS.map((s, i) =>
+    return '<div class="skill-list">' + crisisSkills().map(s =>
       '<details class="skill-item">' +
       '<summary><span class="skill-title">' + U.esc(s.title) + '</span>' +
       '<span class="skill-tag">' + U.esc(s.tag) + '</span></summary>' +
@@ -9811,13 +9579,13 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
         '<label class="ground-check"><input type="checkbox" data-ground-check aria-label="' + U.esc(g.many) + '">' +
         '<span class="ground-num">' + g.n + '</span></label>' +
         '<div class="ground-main"><div class="ground-label">' + U.esc(g.many) + '</div>' +
-        '<input class="inp" data-ground-input="' + i + '" placeholder="' + U.esc(g.ph) + '"></div>' +
+        '<p class="hint ground-ph">' + U.esc(g.ph) + '</p></div>' +
         '</div>').join('') + '</div>' +
       '<p class="ground-done" data-ground-done hidden>Ты здесь. Ты справился(ась) с этим шагом.</p>' +
       '</div></div>';
 
     html += '<details class="card" data-skills-card' + (focus === 'skills' ? ' open' : '') + '><summary><span class="card-title">Навыки: что можно попробовать</span>' +
-      '<span class="card-preview">' + SKILLS.length + ' · открой нужный</span></summary>' +
+      '<span class="card-preview">' + crisisSkills().length + ' · открой нужный</span></summary>' +
       '<div class="card-body">' +
       '<p class="hint">Пробуй по одному. Не обязательно делать «правильно» — подойдёт то, что чуть легче.</p>' +
       skillsHtml() +
@@ -10055,7 +9823,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</div>';
 
     if (!st.introDone) {
-      html += '<div class="card" data-intro>' +
+      html += '<div class="card pad" data-intro>' +
         '<h3>С чего начать</h3>' +
         '<p>Навыки работают, когда их тренируют в спокойствии, а не в момент, когда уже накрыло. Начни с двух шагов:</p>' +
         '<ol class="steps">' +
@@ -10162,7 +9930,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
     let html = '<div class="view-head"><h1>Опоры</h1></div>' + U.segSwitch('opory', '#/ground');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Моё ядро личности</h3>' +
       '<p class="hint">Ядро — то, что заложено детским и подростковым опытом и включается при стрессе. В нём есть и больное, и сильное.</p>' +
       '<div class="field"><label class="field-label" for="coreText">Когда я был(а) ребёнком, со мной происходило… и это научило меня чувствовать</label>' +
@@ -10178,7 +9946,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<div class="row between" style="margin-top:8px"><span class="save-state" data-savestate></span></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Контрмеры</h3>' +
       '<p class="hint">Факты, которые доказывают, что больная часть ядра — неправда. Не «я хороший», а конкретно.</p>' +
       (g.counter.length ? '<ul class="plain-list">' + g.counter.map(c => '<li>' + U.esc(c) + ' <button type="button" class="chip small" data-list-del="counter" data-list-val="' + U.esc(c) + '" aria-label="Удалить">×</button></li>').join('') + '</ul>' : '') +
@@ -10186,13 +9954,13 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<button type="button" class="btn small" data-list-add="counter">Добавить</button></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Противоядия к убеждениям</h3>' +
       '<p class="hint">Список убеждений, которые бьют по ядру, и что на них отвечать — в разделе «Убеждения».</p>' +
       '<button type="button" class="btn small" data-goto="#/beliefs">Открыть убеждения</button>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Сценарии роста</h3>' +
       '<p class="hint">Обнадёживающие фразы своим голосом. Запиши на диктофон в телефоне и слушай — Фокс советует делать это как можно чаще.</p>' +
       '<textarea class="area" data-gfield-slow="growth" rows="4" placeholder="Когда включается моё ядро — ощущение, что я никчёмная, — я знаю, что это неправда, потому что…">' + U.esc(g.growth) + '</textarea>' +
@@ -10335,7 +10103,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
     let html = '<div class="view-head"><h1>Убеждения</h1></div>' + U.segSwitch('opory', '#/beliefs');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Что я думаю о себе</h3>' +
       '<p class="hint">Отметь то, что хоть иногда звучит в голове как правда. Без оценок — просто честно.</p>' +
       '<div class="chips dense">' + (C().BELIEFS_BAD || []).map((b, i) => {
@@ -10348,14 +10116,14 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       (g.beliefsBad.length ? '<p class="hint">Отмечено: ' + g.beliefsBad.length + '. Начни с одного — самого громкого.</p>' : '') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Проверка одного убеждения</h3>' +
       '<p class="hint">Только проверяемые факты. «Я чувствую» — не доказательство.</p>' +
       '<textarea class="area" data-gfield="evidence" rows="5" placeholder="Моё убеждение состоит в том, что …, но это неправда, потому что …\n\nЗа него: …\nПротив него: …\nЧто бы сказал добрый друг: …">' + U.esc(g.evidence) + '</textarea>' +
       '<div class="row between" style="margin-top:8px"><span class="save-state" data-savestate></span></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Здоровые убеждения</h3>' +
       '<p class="hint">Выбери те, которые хочется сделать своими. Их полезно повторять вслух — утром, по дороге, перед сном.</p>' +
       '<div class="chips dense">' + (C().BELIEFS_GOOD || []).map((b, i) => {
@@ -10375,7 +10143,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<p class="hint" style="margin-top:10px">Истинное видение — не «всё хорошо», а сбалансированно: что есть на самом деле, без призмы.</p>' +
       '</div></details>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Мои истины</h3>' +
       '<p class="hint">Короткие фразы, которые возвращают в реальность, когда накрыло. Их стоит держать на виду.</p>' +
       (g.affirm.length ? '<div class="chips">' + g.affirm.map(a => '<span class="chip plain">' + U.esc(a) + ' <button type="button" class="chip small" data-list-del="affirm" data-list-val="' + U.esc(a) + '" aria-label="Удалить">×</button></span>').join('') + '</div>' : '') +
@@ -10499,7 +10267,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
     let html = '<div class="view-head"><h1>Люди</h1></div>' + U.segSwitch('opory', '#/people');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Кто тянет назад</h3>' +
       '<p class="hint">Люди, чьи слова или поведение возвращают тебя в старые модели. Это не значит «плохие люди» — значит, рядом с ними тяжелее.</p>' +
       listHtml(back, 'back', 'Пока никого. Это тоже нормально.') +
@@ -10516,7 +10284,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</ul></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Кто поддерживает</h3>' +
       '<p class="hint">Рядом с кем становится легче, кто не обесценивает и не спорит с чувствами.</p>' +
       listHtml(forward, 'forward', 'Пока никого. Можно добавить хотя бы одного человека — даже того, с кем связь слабая.') +
@@ -10532,7 +10300,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</ul></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Проверка: это отношение здоровое?</h3>' +
       '<p class="hint">Из книги Фокса, гл. 9. Отмечай по одному человеку, а не «вообще про людей».</p>' +
       '<details class="sub"><summary>Признаки нездоровых отношений</summary><div class="details-body">' +
@@ -10555,7 +10323,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</ul></div></details>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Про отношения в целом</h3>' +
       '<p>Крейсман: «минимум паразитизма и максимум симбиоза» — зависимость, при которой комфортно, а не отчаянно. ' +
       'И лучшее, что можно сделать для отношений, — не растворяться в них.</p>' +
@@ -10648,7 +10416,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
     let html = '<div class="view-head"><h1>Моё</h1></div>' + U.segSwitch('opory', '#/mine');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Тогда и сейчас</h3>' +
       '<p class="hint">Без нападок на себя: опиши старые привычки и новые, как две разные дороги.</p>' +
       '<div class="field"><label class="field-label" for="tnThen">Старое («тогда») — заставляло меня…</label>' +
@@ -10658,13 +10426,13 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '<div class="row between" style="margin-top:8px"><span class="save-state" data-savestate></span></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Сигналы ядра</h3>' +
       '<p class="hint">Когда ядро активируется, оно больше не командует — оно подаёт знак. Эти знаки можно выучить и встречать спокойно.</p>' +
       '<textarea class="area" data-gfield="signals" rows="4" placeholder="Моё ядро обычно заставляло меня… Сейчас оно посылает сигналы: … Когда я их замечаю, я делаю…">' + U.esc(g.signals) + '</textarea>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Где я сейчас</h3>' +
       '<p class="hint">Этапы изменений: срыв — не конец, а один из этапов. Ниже — что уместно делать на каждом.</p>' +
       '<div class="chips">' + (C().STAGES || []).map(s => {
@@ -10679,7 +10447,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       })() : '') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>5 типов стресса и мой план</h3>' +
       '<p class="hint">Регресс чаще всего приходит от стресса. Полезно заранее знать, какой тип у тебя сейчас и что помогает именно под него.</p>' +
       (C().STRESS_TYPES || []).map((s, i) => {
@@ -10693,7 +10461,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       }).join('') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Письмо себе</h3>' +
       '<p class="hint">Поздравительное письмо. Его можно перечитать в плохой день — оно про то, что ты уже сделал(а).</p>' +
       '<textarea class="area" data-slow="letter" rows="8" placeholder="Дорогой(ая) …,\nя хочу сказать, что…">' + U.esc(g.letter) + '</textarea>' +
@@ -10761,7 +10529,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
     html += '<div class="row" style="margin-bottom:12px"><button type="button" class="btn small ghost no-print" data-print>Распечатать или сохранить в PDF</button></div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Что важно знать</h3>' +
       '<p>Пограничное расстройство — это не капризы и не манипуляция. Марша Лайнен описывала его так: у человека ' +
       '«попросту отсутствует эмоциональный кожный покров. Даже малейшее касание или движение может причинить невообразимые страдания».</p>' +
@@ -10769,7 +10537,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</div>';
 
     const setup = C().SETUP || { title: '', parts: [], missing: [] };
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>' + U.esc(setup.title) + '</h3>' +
       '<p class="hint">Пять элементов трудного разговора. Если разговор идёт плохо — почти всегда не хватает одного из них.</p>' +
       (setup.parts || []).map(p => '<div class="phrase"><b>' + p.key + ' · ' + U.esc(p.title) + '</b>' + U.esc(p.text) + '</div>').join('') +
@@ -10778,17 +10546,17 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
         '<div class="kv-row"><span class="kv-key">' + U.esc(m.reply) + '</span><span class="kv-val" style="font-weight:500">' + U.esc(m.lack) + '</span></div>').join('') + '</div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Правила, которые помогают</h3>' +
       '<ol class="steps">' + (C().CLOSE_RULES || []).map(r => '<li>' + U.esc(r) + '</li>').join('') + '</ol>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Готовые фразы</h3>' +
       (C().CLOSE_PHRASES || []).map(f => '<div class="phrase">' + U.esc(f) + '</div>').join('') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Чего лучше не делать</h3>' +
       '<ul class="plain-list">' +
       '<li>Спорить с чувствами: «ничего страшного», «ты преувеличиваешь».</li>' +
@@ -10799,7 +10567,7 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
       '</ul>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Про вас самих</h3>' +
       '<p>«Перемены — это реально тяжёлая работа», и она требует сил у всех. «Альтруистический эгоизм» — сначала позаботиться ' +
       'о своих базовых потребностях, иначе помогать будет нечем.</p>' +
@@ -10848,18 +10616,18 @@ details.sub > .details-body { padding: 2px 0 10px; font-size: 14px; line-height:
 
     let html = '<div class="view-head"><h1>Врачу</h1></div>' + U.segSwitch('pomosh', '#/doctor');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Вопросы о терапии</h3>' +
       '<p class="hint">Отметь, что хочешь спросить на приёме. Это нормально — прийти со списком.</p>' +
       qList(C().DOCTOR_THERAPY, 't') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Вопросы о лекарствах</h3>' +
       qList(C().DOCTOR_MEDS, 'm') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Что стоит помнить про лекарства</h3>' +
       '<ul class="plain-list">' + (C().MEDS_CONS || []).map(m => '<li>' + U.esc(m) + '</li>').join('') + '</ul>' +
       '<p class="hint">Дозировки и назначения — только от врача. Здесь их нет специально.</p>' +

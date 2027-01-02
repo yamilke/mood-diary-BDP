@@ -1245,5 +1245,4 @@
   D.views = D.views || {};
   D.views.analysis = { render: renderAnalysis };
   D.views.report = { render: renderReport };
-  D.textReport = textReport;
 })();

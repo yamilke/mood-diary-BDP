@@ -37,7 +37,7 @@
       '</div>';
 
     if (!st.introDone) {
-      html += '<div class="card" data-intro>' +
+      html += '<div class="card pad" data-intro>' +
         '<h3>С чего начать</h3>' +
         '<p>Навыки работают, когда их тренируют в спокойствии, а не в момент, когда уже накрыло. Начни с двух шагов:</p>' +
         '<ol class="steps">' +

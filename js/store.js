@@ -851,7 +851,6 @@
   /* ---------- store ---------- */
 
   const store = {
-    KEY, VERSION,
     state: null,
     lastSaveOk: true,
     loadCorrupt: false,
@@ -904,10 +903,6 @@
       if (startFresh) {
         try { localStorage.removeItem(KEY); } catch (e) {}
       }
-    },
-
-    clearBroken() {
-      try { localStorage.removeItem(KEY + '.broken'); } catch (e) {}
     },
 
     migrate(parsed) {
@@ -1018,20 +1013,6 @@
       return this.save();
     },
 
-    deleteDay(iso) {
-      if (this.state && this.state.entries) delete this.state.entries[iso];
-      return this.save();
-    },
-
-    previousDate(iso, maxBack) {
-      const limit = maxBack || 30;
-      for (let i = 1; i <= limit; i++) {
-        const d = U.addDays(iso, -i);
-        if (this.hasEntry(d)) return d;
-      }
-      return null;
-    },
-
     /* ---------- приёмы у врача ---------- */
 
     visits() {
@@ -1124,35 +1105,6 @@
       const base = normalizeGround(this.state && this.state.ground);
       const p = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
       this.state.ground = normalizeGround(Object.assign({}, base, p));
-      return this.save();
-    },
-
-    /* ---------- свои варианты чипов ---------- */
-
-    custom(key) {
-      const list = this.state && this.state.custom ? this.state.custom[key] : null;
-      return Array.isArray(list) ? list.slice() : [];
-    },
-
-    addCustom(key, val) {
-      const s = String(val == null ? '' : val).trim().slice(0, 60);
-      if (!s) return false;
-      if (!this.state.custom) this.state.custom = {};
-      const list = this.state.custom[key] || (this.state.custom[key] = []);
-      const k = U.tagKey(s);
-      if (list.some(v => U.tagKey(v) === k)) return false;
-      list.push(s);
-      return this.save();
-    },
-
-    delCustom(key, val) {
-      const list = this.state && this.state.custom ? this.state.custom[key] : null;
-      if (!Array.isArray(list)) return false;
-      const k = U.tagKey(val);
-      const i = list.findIndex(v => U.tagKey(v) === k);
-      if (i < 0) return false;
-      list.splice(i, 1);
-      if (!list.length) delete this.state.custom[key];
       return this.save();
     },
 
@@ -1408,7 +1360,6 @@
     blankEntry, normalizeEntry, entryHasContent,
     blankVisit, normalizeVisit,
     blankChain, normalizeChain, chainHasContent,
-    blankPlan: defaultPlan, normalizePlan, planHasContent,
-    defaultGround, normalizeGround, normalizeCustom
+    blankPlan: defaultPlan, normalizePlan, planHasContent
   };
 })();

@@ -42,7 +42,7 @@
 
     let html = '<div class="view-head"><h1>Опоры</h1></div>' + U.segSwitch('opory', '#/ground');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Моё ядро личности</h3>' +
       '<p class="hint">Ядро — то, что заложено детским и подростковым опытом и включается при стрессе. В нём есть и больное, и сильное.</p>' +
       '<div class="field"><label class="field-label" for="coreText">Когда я был(а) ребёнком, со мной происходило… и это научило меня чувствовать</label>' +
@@ -58,7 +58,7 @@
       '<div class="row between" style="margin-top:8px"><span class="save-state" data-savestate></span></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Контрмеры</h3>' +
       '<p class="hint">Факты, которые доказывают, что больная часть ядра — неправда. Не «я хороший», а конкретно.</p>' +
       (g.counter.length ? '<ul class="plain-list">' + g.counter.map(c => '<li>' + U.esc(c) + ' <button type="button" class="chip small" data-list-del="counter" data-list-val="' + U.esc(c) + '" aria-label="Удалить">×</button></li>').join('') + '</ul>' : '') +
@@ -66,13 +66,13 @@
       '<button type="button" class="btn small" data-list-add="counter">Добавить</button></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Противоядия к убеждениям</h3>' +
       '<p class="hint">Список убеждений, которые бьют по ядру, и что на них отвечать — в разделе «Убеждения».</p>' +
       '<button type="button" class="btn small" data-goto="#/beliefs">Открыть убеждения</button>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Сценарии роста</h3>' +
       '<p class="hint">Обнадёживающие фразы своим голосом. Запиши на диктофон в телефоне и слушай — Фокс советует делать это как можно чаще.</p>' +
       '<textarea class="area" data-gfield-slow="growth" rows="4" placeholder="Когда включается моё ядро — ощущение, что я никчёмная, — я знаю, что это неправда, потому что…">' + U.esc(g.growth) + '</textarea>' +

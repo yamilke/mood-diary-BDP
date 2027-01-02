@@ -230,40 +230,6 @@
       '</div>';
   }
 
-  /**
-   * Чипы выбора: встроенные варианты + свои (их можно убрать крестиком).
-   * opts: { key, base, custom, selected, attr, valAttr, path, placeholder, addInput }
-   */
-  function chipsHtml(opts) {
-    const attr = opts.attr || 'data-chip';
-    const valAttr = opts.valAttr || 'data-val';
-    const sel = opts.selected || [];
-    const base = opts.base || [];
-    const custom = opts.custom || [];
-    let html = '<div class="chips dense">';
-    for (const v of base) {
-      const on = sel.indexOf(v) >= 0;
-      html += '<button type="button" class="chip' + (on ? ' is-on' : '') + '" ' +
-        attr + '="' + esc(opts.path) + '" ' + valAttr + '="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        esc(opts.labelOf ? opts.labelOf(v) : v) + '</button>';
-    }
-    for (const v of custom) {
-      if (base.indexOf(v) >= 0) continue;
-      const on = sel.indexOf(v) >= 0;
-      html += '<span class="chip-wrap">' +
-        '<button type="button" class="chip' + (on ? ' is-on' : '') + '" ' +
-        attr + '="' + esc(opts.path) + '" ' + valAttr + '="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(v) + '</button>' +
-        '<button type="button" class="chip-x" data-cdel="' + esc(opts.key) + '" data-cdel-val="' + esc(v) + '" aria-label="Убрать вариант из списка">×</button>' +
-        '</span>';
-    }
-    html += '</div>';
-    if (opts.addInput !== false) {
-      html += '<div class="row" style="margin-top:8px">' +
-        '<input class="inp grow" type="text" maxlength="60" data-cadd-input="' + esc(opts.key) + '" placeholder="' + esc(opts.placeholder || 'Свой вариант') + '" aria-label="Свой вариант">' +
-        '<button type="button" class="btn small" data-cadd="' + esc(opts.key) + '">Добавить</button></div>';
-    }
-    return html;
-  }
 
   /**
    * Перед печатью: поля ввода и многострочные поля заменяются обычным текстом,
@@ -292,11 +258,6 @@
 
   /** Разделы-режимы внутри одной вкладки. */
   const SEGMENTS = {
-    itogi: [
-      { route: '#/analysis', label: 'Мне' },
-      { route: '#/report', label: 'Врачу' },
-      { route: '#/visits', label: 'Приёмы' }
-    ],
     istoriya: [
       { route: '#/history', label: 'Дни' },
       { route: '#/analysis', label: 'Итоги' },
@@ -335,7 +296,7 @@
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     SEGMENTS, segSwitch,
     trashIcon, saveStateText, hiddenTagsOf, daynavHtml,
-    scoreRow, scaleHtml, chipsHtml, preparePrint,
+    scoreRow, scaleHtml, preparePrint,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,

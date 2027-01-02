@@ -39,7 +39,7 @@
 
     let html = '<div class="view-head"><h1>Убеждения</h1></div>' + U.segSwitch('opory', '#/beliefs');
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Что я думаю о себе</h3>' +
       '<p class="hint">Отметь то, что хоть иногда звучит в голове как правда. Без оценок — просто честно.</p>' +
       '<div class="chips dense">' + (C().BELIEFS_BAD || []).map((b, i) => {
@@ -52,14 +52,14 @@
       (g.beliefsBad.length ? '<p class="hint">Отмечено: ' + g.beliefsBad.length + '. Начни с одного — самого громкого.</p>' : '') +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Проверка одного убеждения</h3>' +
       '<p class="hint">Только проверяемые факты. «Я чувствую» — не доказательство.</p>' +
       '<textarea class="area" data-gfield="evidence" rows="5" placeholder="Моё убеждение состоит в том, что …, но это неправда, потому что …\n\nЗа него: …\nПротив него: …\nЧто бы сказал добрый друг: …">' + U.esc(g.evidence) + '</textarea>' +
       '<div class="row between" style="margin-top:8px"><span class="save-state" data-savestate></span></div>' +
       '</div>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Здоровые убеждения</h3>' +
       '<p class="hint">Выбери те, которые хочется сделать своими. Их полезно повторять вслух — утром, по дороге, перед сном.</p>' +
       '<div class="chips dense">' + (C().BELIEFS_GOOD || []).map((b, i) => {
@@ -79,7 +79,7 @@
       '<p class="hint" style="margin-top:10px">Истинное видение — не «всё хорошо», а сбалансированно: что есть на самом деле, без призмы.</p>' +
       '</div></details>';
 
-    html += '<div class="card">' +
+    html += '<div class="card pad">' +
       '<h3>Мои истины</h3>' +
       '<p class="hint">Короткие фразы, которые возвращают в реальность, когда накрыло. Их стоит держать на виду.</p>' +
       (g.affirm.length ? '<div class="chips">' + g.affirm.map(a => '<span class="chip plain">' + U.esc(a) + ' <button type="button" class="chip small" data-list-del="affirm" data-list-val="' + U.esc(a) + '" aria-label="Удалить">×</button></span>').join('') + '</div>' : '') +
