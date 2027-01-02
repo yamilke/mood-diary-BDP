@@ -226,6 +226,7 @@
 
     let html = '<div class="view-head"><h1>История</h1>' +
       '<p class="sub">' + (dates.length ? 'Записей: ' + dates.length : 'Пока пусто') + '</p></div>';
+    html += U.segSwitch('istoriya', '#/history');
 
     // переход к произвольной дате
     html += '<div class="card jump-card"><label class="field"><span>Открыть день</span>' +

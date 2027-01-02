@@ -32,7 +32,7 @@
     const visits = S().visits();
     let html = '<div class="view-head"><h1>Приёмы у врача</h1>' +
       '<p class="sub">Что изменили в лечении и что сказал врач. Сохраняется само.</p></div>';
-    html += U.segSwitch('itogi', '#/visits');
+    html += U.segSwitch('istoriya', '#/visits');
 
     html += '<div class="card"><div class="card-head"><span class="card-title">Записи о приёмах</span>' +
       '<span class="card-preview">' + (visits.length ? visits.length : 'пока пусто') + '</span></div>' +

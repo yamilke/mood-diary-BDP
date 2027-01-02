@@ -199,10 +199,107 @@
       '</div>';
   }
 
-  /** Разделы-режимы внутри одной вкладки (v29). */
+  /** Кнопки 0..max для шкалы; повторное нажатие снимает оценку. */
+  function scoreRow(path, value, max, labels) {
+    let html = '<div class="score-row" data-score-row data-score-path="' + esc(path) + '">';
+    for (let i = 0; i <= max; i++) {
+      const on = value === i;
+      html += '<button type="button" class="score-btn' + (on ? ' is-on' : '') + '"' +
+        ' data-score-path="' + esc(path) + '" data-score-val="' + i + '"' +
+        ' aria-pressed="' + (on ? 'true' : 'false') + '">' + i + '</button>';
+    }
+    html += '</div>';
+    if (labels && labels.length) {
+      html += '<div class="row between" style="margin-top:4px"><small class="hint tiny" style="margin:0">' +
+        esc(labels[0]) + '</small><small class="hint tiny" style="margin:0">' + esc(labels[1]) + '</small></div>';
+    }
+    return html;
+  }
+
+  /** Шкала с подписью и текущим значением. */
+  function scaleHtml(opts) {
+    const v = opts.value;
+    const shown = v == null ? '—' : (opts.labelOf ? opts.labelOf(v) : String(v));
+    return '<div class="scale" data-scale="' + esc(opts.path) + '">' +
+      '<div class="scale-head">' +
+      '<span class="scale-label">' + esc(opts.label) + '</span>' +
+      '<span class="scale-val' + (v == null ? ' empty' : '') + '">' + esc(shown) + '</span>' +
+      '</div>' +
+      scoreRow(opts.path, v, opts.max, opts.ends) +
+      (opts.hint ? '<p class="hint tiny">' + esc(opts.hint) + '</p>' : '') +
+      '</div>';
+  }
+
+  /**
+   * Чипы выбора: встроенные варианты + свои (их можно убрать крестиком).
+   * opts: { key, base, custom, selected, attr, valAttr, path, placeholder, addInput }
+   */
+  function chipsHtml(opts) {
+    const attr = opts.attr || 'data-chip';
+    const valAttr = opts.valAttr || 'data-val';
+    const sel = opts.selected || [];
+    const base = opts.base || [];
+    const custom = opts.custom || [];
+    let html = '<div class="chips dense">';
+    for (const v of base) {
+      const on = sel.indexOf(v) >= 0;
+      html += '<button type="button" class="chip' + (on ? ' is-on' : '') + '" ' +
+        attr + '="' + esc(opts.path) + '" ' + valAttr + '="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        esc(opts.labelOf ? opts.labelOf(v) : v) + '</button>';
+    }
+    for (const v of custom) {
+      if (base.indexOf(v) >= 0) continue;
+      const on = sel.indexOf(v) >= 0;
+      html += '<span class="chip-wrap">' +
+        '<button type="button" class="chip' + (on ? ' is-on' : '') + '" ' +
+        attr + '="' + esc(opts.path) + '" ' + valAttr + '="' + esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(v) + '</button>' +
+        '<button type="button" class="chip-x" data-cdel="' + esc(opts.key) + '" data-cdel-val="' + esc(v) + '" aria-label="Убрать вариант из списка">×</button>' +
+        '</span>';
+    }
+    html += '</div>';
+    if (opts.addInput !== false) {
+      html += '<div class="row" style="margin-top:8px">' +
+        '<input class="inp grow" type="text" maxlength="60" data-cadd-input="' + esc(opts.key) + '" placeholder="' + esc(opts.placeholder || 'Свой вариант') + '" aria-label="Свой вариант">' +
+        '<button type="button" class="btn small" data-cadd="' + esc(opts.key) + '">Добавить</button></div>';
+    }
+    return html;
+  }
+
+  /**
+   * Перед печатью: поля ввода и многострочные поля заменяются обычным текстом,
+   * иначе в PDF попадают пустые рамки и серые подсказки. После печати всё возвращается.
+   */
+  function preparePrint() {
+    if (document.body.hasAttribute('data-printing')) return;
+    document.body.setAttribute('data-printing', '1');
+    const added = [];
+    document.querySelectorAll('textarea, input[type="text"], input[type="tel"]').forEach(el => {
+      if (!el.value) return;
+      const div = document.createElement('div');
+      div.className = 'print-only';
+      div.textContent = el.value || '';
+      el.parentNode.insertBefore(div, el);
+      added.push(div);
+    });
+    const cleanup = () => {
+      added.forEach(d => d.remove());
+      document.body.removeAttribute('data-printing');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(cleanup, 60000);
+  }
+
+  /** Разделы-режимы внутри одной вкладки. */
   const SEGMENTS = {
     itogi: [
       { route: '#/analysis', label: 'Мне' },
+      { route: '#/report', label: 'Врачу' },
+      { route: '#/visits', label: 'Приёмы' }
+    ],
+    istoriya: [
+      { route: '#/history', label: 'Дни' },
+      { route: '#/analysis', label: 'Итоги' },
       { route: '#/report', label: 'Врачу' },
       { route: '#/visits', label: 'Приёмы' }
     ],
@@ -210,9 +307,18 @@
       { route: '#/triad', label: 'День' },
       { route: '#/chains', label: 'Ситуация' }
     ],
+    opory: [
+      { route: '#/ground', label: 'Ядро' },
+      { route: '#/beliefs', label: 'Убеждения' },
+      { route: '#/people', label: 'Люди' },
+      { route: '#/mine', label: 'Моё' }
+    ],
     pomosh: [
-      { route: '#/help', label: 'Помощь' },
-      { route: '#/plan', label: 'План' }
+      { route: '#/help', label: 'Сейчас' },
+      { route: '#/skills', label: 'Навыки' },
+      { route: '#/plan', label: 'План' },
+      { route: '#/close', label: 'Близкому' },
+      { route: '#/doctor', label: 'Врачу' }
     ]
   };
 
@@ -229,6 +335,7 @@
     MONTHS, MONTHS_NOM, WEEKDAYS, WEEKDAYS_SHORT,
     SEGMENTS, segSwitch,
     trashIcon, saveStateText, hiddenTagsOf, daynavHtml,
+    scoreRow, scaleHtml, chipsHtml, preparePrint,
     pad, toISO, parseISO, todayISO, addDays, isISODate, daysBetween,
     fmtDate, fmtDateShort, weekdayName, monthTitle, humanDay,
     clamp, esc, uid, avg, median, round1, pearson, plural, num,

@@ -118,6 +118,14 @@
         '<div class="learn-section"><div class="q-sub">Разбор ситуации</div>' +
         '<p class="hint">Разборов: ' + D.store.chains().length + '. Событие → мысли → эмоции → порыв → навык.</p>' +
         '<button type="button" class="btn" data-goto="#/chains">Открыть разборы</button></div>') +
+      '<div class="learn-section"><div class="q-sub">Опоры и навыки</div>' +
+      '<p class="hint">Ядро, убеждения, люди, этапы и 5 типов стресса; справочник навыков, лист для близкого и вопросы врачу.</p>' +
+      '<div class="btn-col">' +
+      '<button type="button" class="btn" data-goto="#/ground">Опоры</button>' +
+      '<button type="button" class="btn" data-goto="#/skills">Навыки</button>' +
+      '<button type="button" class="btn" data-goto="#/close">Близкому</button>' +
+      '<button type="button" class="btn" data-goto="#/doctor">Врачу: вопросы</button>' +
+      '</div></div>' +
       '</div></details>';
 
     /* --- Данные --- */
@@ -128,7 +136,7 @@
       '<input class="inp" id="setName" placeholder="Имя (для отчёта)" value="' + U.esc(s.name) + '">' +
       '<p class="hint">Появится в шапке отчёта врачу.</p></div>' +
       '<div class="learn-section"><div class="q-sub">Резервная копия</div>' +
-      '<p class="hint">Всё хранится только на этом телефоне. Перед сменой устройства или очисткой Safari сделай бэкап.</p>' +
+      '<p class="hint">Всё хранится только на этом телефоне. Перед сменой устройства или очисткой Safari сделай бэкап. Подходит и старый бэкап «Навыков и опор».</p>' +
       '<div class="btn-col">' +
       '<button type="button" class="btn" id="btnBackup">Скачать бэкап (.json)</button>' +
       '<button type="button" class="btn" id="btnCsv">Скачать таблицу (.csv)</button>' +
@@ -193,7 +201,7 @@
       '<li>Выбери «На экран „Домой“».</li>' +
       '<li>Готово — иконка появится среди приложений, работает без интернета.</li>' +
       '</ol></div>' +
-      '<p class="hint">«Дневник состояния» помогает подготовиться к приёму у психиатра или психотерапевта: настроение, тревога, сон, лекарства, хорошие моменты и вопросы врачу.</p>' +
+      '<p class="hint">«Дневник и опоры» помогает подготовиться к приёму у психиатра или психотерапевта: настроение, тревога, сон, лекарства, хорошие моменты и вопросы врачу. Плюс навыки и опоры из книг по ДБТ и ПРЛ.</p>' +
       '<p class="hint">Данные не отправляются в интернет. Анализ — простые подсчёты и поиск слов в записях, а не медицинское заключение.</p>' +
       '</div></details>';
 

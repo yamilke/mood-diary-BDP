@@ -338,7 +338,7 @@
     if (!plan || !(D.data && D.data.planHasContent && D.data.planHasContent(plan))) return [];
     const rows = [];
     const add = (label, val) => {
-      const s = String(val || '').trim();
+      const s = (Array.isArray(val) ? val.join(', ') : String(val == null ? '' : val)).trim();
       if (s) rows.push({ label, val: s });
     };
     add('Ранние признаки', plan.signs);
@@ -349,6 +349,7 @@
     add('Профессионалы и службы', plan.pros);
     add('Ограничить доступ к средствам', plan.remove);
     add('Ради чего остаться', plan.reasons);
+    if (plan.places && plan.places.length) add('Безопасные места', plan.places.join(', '));
     if (plan.phrases && plan.phrases.length) add('Мои фразы', plan.phrases.join(' · '));
     if (plan.contacts && plan.contacts.length) {
       const list = plan.contacts.map(c => [c.name, c.phone].filter(Boolean).join(' — ')).filter(Boolean);
@@ -392,7 +393,7 @@
 
     let html = '<div class="view-head"><h1>Итоги</h1>' +
       '<p class="sub">Наблюдения из записей на телефоне. Это не диагноз и не медицинский совет.</p></div>';
-    html += U.segSwitch('itogi', '#/analysis');
+    html += U.segSwitch('istoriya', '#/analysis');
     html += periodChips();
 
     if (a.n === 0) {
@@ -722,7 +723,7 @@
 
     let html = '<div class="view-head"><h1>Итоги</h1>' +
       '<p class="sub">Отчёт для врача · ' + U.fmtDate(a.from) + ' — ' + U.fmtDate(a.to) + '</p></div>';
-    html += U.segSwitch('itogi', '#/report');
+    html += U.segSwitch('istoriya', '#/report');
     html += periodChips();
 
     if (a.n === 0) {

@@ -222,6 +222,7 @@
   }
 
   function trimText(v) {
+    if (Array.isArray(v)) return v.map(x => String(x == null ? '' : x).trim()).filter(Boolean).join(', ');
     return String(v == null ? '' : v).trim();
   }
 
@@ -254,6 +255,7 @@
     add('Профессионалы и службы', plan.pros);
     add('Ограничить доступ к средствам', plan.remove);
     add('Ради чего остаться', plan.reasons);
+    if (Array.isArray(plan.places) && plan.places.length) add('Безопасные места', plan.places);
     if (plan.contacts.length) {
       blocks.push('<div class="help-block"><div class="help-block-title">Кому позвонить</div><div class="help-plan-contacts">' +
         plan.contacts.map(c => {

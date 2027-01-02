@@ -42,17 +42,19 @@
   // какой вкладке принадлежит экран (у каждой вкладки может быть несколько режимов)
   const TAB_OF = {
     today: 'today', entry: 'today',
-    history: 'history',
-    triad: 'triad', chains: 'triad',
-    analysis: 'analysis', report: 'analysis', visits: 'analysis',
-    help: 'help', plan: 'help'
+    history: 'history', analysis: 'history', report: 'history', visits: 'history',
+    triad: 'triad', chains: 'triad', chain: 'triad',
+    ground: 'ground', beliefs: 'ground', people: 'ground', mine: 'ground',
+    help: 'help', skills: 'help', plan: 'help', close: 'help', doctor: 'help'
   };
 
   const TITLES = {
     today: 'Сегодня', entry: 'Запись дня', history: 'История',
-    triad: 'Разбор дня', chains: 'Разбор ситуации', analysis: 'Итоги',
-    report: 'Отчёт для врача', visits: 'Приёмы у врача',
-    help: 'Стало тяжело', plan: 'План на трудный момент', settings: 'Настройки'
+    triad: 'Разбор дня', chains: 'Разбор ситуации', chain: 'Разбор ситуации',
+    analysis: 'Итоги', report: 'Отчёт для врача', visits: 'Приёмы у врача',
+    ground: 'Опоры', beliefs: 'Убеждения', people: 'Люди', mine: 'Моё',
+    help: 'Стало тяжело', skills: 'Навыки', plan: 'План на трудный момент',
+    close: 'Близкому', doctor: 'Врачу', settings: 'Настройки'
   };
 
   function parseRoute() {
@@ -73,11 +75,21 @@
     });
   }
 
+  /** Записать отложенные сохранения всех экранов перед сменой. */
+  function flushAllPending() {
+    if (!D.views) return;
+    ['entry', 'chains', 'ground', 'beliefs', 'people', 'mine', 'plan'].forEach(k => {
+      const v = D.views[k];
+      if (v && typeof v.flushPendingSave === 'function') v.flushPendingSave();
+      if (v && typeof v.flushPending === 'function') v.flushPending();
+    });
+  }
+
   let renderAC = null;
+  let lastHash = null;
 
   function render() {
-    // если на «Сегодня» осталось отложенное сохранение — записываем его до смены экрана
-    if (D.views && D.views.entry && D.views.entry.flushPendingSave) D.views.entry.flushPendingSave();
+    flushAllPending();
     // снимаем обработчики предыдущего экрана, чтобы они не накапливались
     if (renderAC) renderAC.abort();
     renderAC = new AbortController();
@@ -85,6 +97,17 @@
 
     const r = parseRoute();
     const name = r.name;
+
+    // старые адреса «Навыков и опор» и прежние маршруты дневника
+    if (name === 'diary') {
+      const d = r.params[0];
+      location.replace(d ? '#/entry/' + d : '#/today');
+      return;
+    }
+    if (name === 'chain' && !r.params.length) {
+      location.replace('#/chains');
+      return;
+    }
 
     // «сырые» и несуществующие даты (2026-02-31, 0000-00-00…) не открываем
     if (name === 'entry' && !U.isISODate(r.params[0] || '')) {
@@ -110,9 +133,17 @@
       analysis: () => D.views.analysis.render(view, signal),
       report: () => D.views.report.render(view, signal),
       visits: () => D.views.visits.render(view, signal),
-      chains: () => D.views.chains.render(view, signal),
+      chains: () => D.views.chains.render(view, signal, r.params[0] || ''),
+      chain: () => D.views.chains.render(view, signal, r.params[0] || 'new'),
+      ground: () => D.views.ground.render(view, signal),
+      beliefs: () => D.views.beliefs.render(view, signal),
+      people: () => D.views.people.render(view, signal),
+      mine: () => D.views.mine.render(view, signal),
       help: () => D.views.help.render(view, signal, r.params[0] || ''),
+      skills: () => D.views.skills.render(view, signal),
       plan: () => D.views.plan.render(view, signal),
+      close: () => D.views.close.render(view, signal),
+      doctor: () => D.views.doctor.render(view, signal),
       settings: () => D.views.settings.render(view, signal)
     };
 
@@ -133,8 +164,11 @@
         '<button type="button" class="btn primary" data-goto="#/today">На Сегодня</button> ' +
         '<button type="button" class="btn" data-goto="#/settings">Настройки</button></div>';
     }
-    window.scrollTo(0, 0);
-    document.title = (TITLES[name] || '') + ' · Дневник состояния';
+    if (lastHash !== location.hash) {
+      window.scrollTo(0, 0);
+      lastHash = location.hash;
+    }
+    document.title = (TITLES[name] || '') + ' · Дневник и опоры';
   }
 
   D.rerender = render;

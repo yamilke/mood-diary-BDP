@@ -82,7 +82,7 @@
   /** «Было ли действие» — отдельно от порыва. */
   function urgeActsHtml(acts) {
     const a = acts && typeof acts === 'object' ? acts : {};
-    const rows = (D.data.urges || []).map(u =>
+    const rows = (D.data.urges || []).filter(u => u.act).map(u =>
       '<label class="checkline"><input type="checkbox" data-field="urgeActs.' + u.key + '"' + (a[u.key] ? ' checked' : '') + '>' +
       '<span>' + U.esc(u.act) + '</span></label>').join('');
     return '<div class="urge-acts">' +
@@ -413,10 +413,17 @@
   function hasStateInfo(e) {
     const anyScore = o => !!o && typeof o === 'object' &&
       Object.keys(o).some(k => isNum(o[k]));
-    return anyScore(e.emotions) || anyScore(e.urges) || !!e.psychotic ||
+    return anyScore(e.emotions) || anyScore(e.urges) || anyScore(e.skills) || anyScore(e.control) ||
+      (e.vuln || []).length > 0 || (e.helped || []).length > 0 ||
+      !!e.selfharm || !!e.medsTaken || !!e.psychotic ||
       String(e.appetite || '').trim() !== '' || !!e.panic || String(e.panicNote || '').trim() !== '' ||
       (e.urgeActs && typeof e.urgeActs === 'object' && Object.keys(e.urgeActs).some(k => e.urgeActs[k])) ||
       (e.skillsUsed || []).some(x => String(x || '').trim());
+  }
+
+  function skillScoreCount(e) {
+    const s = e && e.skills && typeof e.skills === 'object' ? e.skills : {};
+    return Object.keys(s).filter(k => isNum(s[k])).length;
   }
 
   function clearRangeUi(el) {
@@ -445,7 +452,8 @@
     const complaintsPreview = [e.complaints.slice(0, 2).join(', '), trim(e.anxietyWhy, 26)].filter(Boolean).join(' · ');
     const statePreview = (e.skillsUsed || []).length
       ? 'навыки: ' + e.skillsUsed.length
-      : (hasStateInfo(e) ? 'есть' : '');
+      : (skillScoreCount(e) ? 'навыки: ' + skillScoreCount(e)
+      : (hasStateInfo(e) ? 'есть' : ''));
     const sleepPreview = e.sleep.hours != null ? U.num(e.sleep.hours) + ' ч' : '';
     const medPreview = e.meds.length ? e.meds.map(m => m.name).filter(Boolean).join(', ') : '';
     const goodPreview = e.good.filter(Boolean).length
@@ -568,6 +576,31 @@
         '<p class="hint">Порыв — это желание, а не действие. 0 — нет, 5 — очень сильный.</p>' +
         score05Html('urges', D.data.urges, e.urges) +
         urgeActsHtml(e.urgeActs) +
+        '<div class="q">Что было фоном</div>' +
+        '<p class="hint">Уязвимость — то, что делает день хрупким ещё до события.</p>' +
+        chipGroup('vuln', (D.content && D.content.VULNERABILITY) || [], e.vuln || [], { small: true }) +
+        '<div class="q">Навыки сегодня</div>' +
+        '<p class="hint">Отметь, что пробовал(а), и поставь оценку 0–7: 0 — не думал(а), 5 — мог(ла) и помогло, 7 — не собирался(ась), а помогло само.</p>' +
+        chipGroup('helped', ((D.content && D.content.DIARY_SKILLS) || []).map(s => ({ value: s.id, label: s.label })), e.helped || [], { small: true }) +
+        '<details class="sub-more">' +
+        '<summary>Оценить навыки 0–7</summary>' +
+        ((D.content && D.content.DIARY_SKILLS) || []).map(s => U.scaleHtml({
+          path: 'skills.' + s.id, label: s.label,
+          value: isNum(e.skills && e.skills[s.id]) ? e.skills[s.id] : null, max: 7
+        })).join('') +
+        '</details>' +
+        '<details class="sub-more"><summary>Стресс и состояние</summary>' +
+        U.scaleHtml({ path: 'control.stress', label: 'Уровень стресса', value: e.control && e.control.stress, max: 5, ends: ['спокойно', 'предел'] }) +
+        U.scaleHtml({ path: 'control.anxiety', label: 'Тревога', value: e.control && e.control.anxiety, max: 5, ends: ['нет', 'очень'] }) +
+        U.scaleHtml({ path: 'control.suiIdeas', label: 'Мысли о смерти', value: e.control && e.control.suiIdeas, max: 5, ends: ['нет', 'постоянно'] }) +
+        U.scaleHtml({ path: 'control.sideEff', label: 'Побочные от лекарств', value: e.control && e.control.sideEff, max: 5, ends: ['нет', 'сильно мешают'] }) +
+        U.scaleHtml({ path: 'control.shortEff', label: 'Сразу после навыка стало', value: e.control && e.control.shortEff, max: 5, ends: ['хуже', 'легче'] }) +
+        U.scaleHtml({ path: 'control.longEff', label: 'А к вечеру/завтра стало', value: e.control && e.control.longEff, max: 5, ends: ['хуже', 'легче'] }) +
+        '<div class="q">Принял(а) лекарства по расписанию</div>' +
+        chipGroup('medsTaken', [{ value: 'no', label: 'нет' }, { value: 'yes', label: 'да' }], e.medsTaken ? [e.medsTaken] : [], { single: true, small: true }) +
+        '<div class="q">Повредил(а) себе сегодня</div>' +
+        chipGroup('selfharm', [{ value: 'no', label: 'нет' }, { value: 'yes', label: 'да' }], e.selfharm ? [e.selfharm] : [], { single: true, small: true }) +
+        '</details>' +
         '<div class="q">Что помогло сегодня</div>' +
         '<p class="hint">Даже если помогло немного — отметь.</p>' +
         chipGroup('skillsUsed', D.data.dbtSkills, e.skillsUsed, { small: true }) +
@@ -746,7 +779,8 @@
       (hasText(e.anxietyWhy) || Object.keys(details).some(k => hasText(details[k])) ? 'есть' : ''));
     set('good', cnt((e.good || []).filter(Boolean).length));
     set('state', (e.skillsUsed || []).length ? 'навыки ' + e.skillsUsed.length :
-      (hasStateInfo(e) ? 'есть' : ''));
+      (skillScoreCount(e) ? 'навыки ' + skillScoreCount(e) : '') +
+      (hasStateInfo(e) ? ((e.skillsUsed || []).length || skillScoreCount(e) ? '' : 'есть') : ''));
   }
 
   function updatePreviews(container, date) {
@@ -801,7 +835,8 @@
   function save(container, date) {
     if (pendingSave) { clearTimeout(pendingSave.timer); pendingSave = null; }
     const e = collect(container, date);
-    const hasAny = D.analyze.hasContent(e) ||
+    const hasAny = (D.data.entryHasContent && D.data.entryHasContent(e)) ||
+      D.analyze.hasContent(e) ||
       (e.good && e.good.length) || (e.questions && e.questions.length) ||
       (e.diary && e.diary.trim());
     if (hasAny) S().setEntry(e);

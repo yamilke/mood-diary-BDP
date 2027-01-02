@@ -1,9 +1,11 @@
-/* Экран «Разбор ситуации»: анализ поведенческой цепочки без самокритики. */
+/* Экран «Разбор ситуации»: список разборов (быстрая карточка) и редактор одного разбора
+ * (#/chain/new, #/chain/<id>) с триггерами, уязвимостью, защитами и «что дало / чего стоило». */
 (function () {
   'use strict';
   const D = (window.D = window.D || {});
   const U = D.util;
   const S = () => D.store;
+  const C = () => D.content || {};
 
   const FIELDS = [
     { key: 'vulnerability', label: 'Что сделало меня уязвимым', rows: 2,
@@ -29,7 +31,7 @@
   ];
 
   function chainPreview(c) {
-    const text = String(c.event || c.action || c.urge || '').trim().replace(/\s+/g, ' ');
+    const text = String(c.title || c.event || c.action || c.urge || '').trim().replace(/\s+/g, ' ');
     return text.length > 38 ? text.slice(0, 38) + '…' : text;
   }
 
@@ -63,7 +65,7 @@
       '</div></details>';
   }
 
-  function render(container, signal) {
+  function renderList(container, signal) {
     const chains = S().chains ? S().chains() : [];
 
     let html = '<div class="view-head"><h1>Разбор ситуации</h1>' +
@@ -72,7 +74,8 @@
 
     html += '<div class="card chain-intro"><div class="card-body">' +
       '<p class="hint">Это не самокритика и не «доказательство, что со мной что-то не так». У любой ситуации есть цепочка: уязвимость → событие → мысли → эмоции → тело → порыв → действие → последствия. Мы ищем звенья, на которые можно повлиять, и один навык, который стоит попробовать.</p>' +
-      '<button type="button" class="btn primary" data-chain-add>+ Новый разбор</button>' +
+      '<div class="row"><button type="button" class="btn primary grow" data-chain-add>+ Новый разбор</button>' +
+      '<button type="button" class="btn grow" data-goto="#/chain/new">По шагам</button></div>' +
       '</div></div>';
 
     html += '<datalist id="chainSkillList">' +
@@ -95,13 +98,16 @@
     html += '<p class="hint chain-note">Разборы хранятся только на телефоне и попадают в отчёт врачу за выбранный период.</p>';
 
     container.innerHTML = html;
-    bind(container, signal);
+    bindList(container, signal);
   }
 
   function readChains(container) {
     return Array.from(container.querySelectorAll('[data-chain-id]')).map(card => {
-      const c = D.data.blankChain();
-      c.id = card.getAttribute('data-chain-id') || U.uid();
+      const id = card.getAttribute('data-chain-id') || '';
+      const prev = id ? S().chain(id) : null;
+      const c = prev || D.data.blankChain();
+      if (!c.id) c.id = id || U.uid();
+      if (!prev) c.id = id || c.id;
       card.querySelectorAll('[data-cfield]').forEach(el => {
         c[el.getAttribute('data-cfield')] = el.value;
       });
@@ -122,14 +128,14 @@
     });
   }
 
-  let pending = null;
-  function scheduleSave(container) {
-    if (pending) clearTimeout(pending.timer);
-    pending = {
+  let listPending = null;
+  function scheduleListSave(container) {
+    if (listPending) clearTimeout(listPending.timer);
+    listPending = {
       container,
       timer: setTimeout(() => {
-        const c = pending && pending.container;
-        pending = null;
+        const c = listPending && listPending.container;
+        listPending = null;
         saveNow(c);
       }, 400)
     };
@@ -138,16 +144,16 @@
     });
   }
 
-  function flushPending() {
-    if (!pending) return;
-    const container = pending.container;
-    clearTimeout(pending.timer);
-    pending = null;
+  function flushListPending() {
+    if (!listPending) return;
+    const container = listPending.container;
+    clearTimeout(listPending.timer);
+    listPending = null;
     saveNow(container);
   }
 
   function addChain(container) {
-    flushPending();
+    flushListPending();
     const c = D.data.blankChain(U.todayISO());
     c.id = U.uid();
     c.createdAt = Date.now();
@@ -164,11 +170,11 @@
     D.toast('Новый разбор — заполняй по шагам');
   }
 
-  function bind(container, signal) {
-    signal.addEventListener('abort', flushPending, { once: true });
+  function bindList(container, signal) {
+    signal.addEventListener('abort', flushListPending, { once: true });
 
     container.addEventListener('input', ev => {
-      if (ev.target.matches('[data-cfield]')) scheduleSave(container);
+      if (ev.target.matches('[data-cfield]')) scheduleListSave(container);
     }, { signal });
 
     container.addEventListener('change', ev => {
@@ -178,7 +184,7 @@
           ev.target.value = U.todayISO();
           D.toast('Дата разбора — не позже сегодня');
         }
-        scheduleSave(container);
+        scheduleListSave(container);
       }
     }, { signal });
 
@@ -205,11 +211,275 @@
     }, { signal });
   }
 
+  /* ---------- редактор одного разбора ---------- */
+
+  let editPending = null;
+  let editStateEl = null;
+
+  function editState(text, err) {
+    const el = editStateEl;
+    if (el) {
+      el.classList.toggle('err', !!err);
+      el.textContent = text;
+    }
+  }
+
+  function flushEditPending() {
+    if (!editPending) return;
+    clearTimeout(editPending.timer);
+    const c = editPending.chain;
+    editPending = null;
+    if (S().saveChain(c)) editState('Сохранено ✓');
+    else editState('Не сохранено — нет места', true);
+  }
+
+  function saveEditNow(c) {
+    if (editPending) { clearTimeout(editPending.timer); editPending = null; }
+    if (S().saveChain(c)) editState('Сохранено ✓');
+    else editState('Не сохранено — нет места', true);
+  }
+
+  function scheduleEditSave(c) {
+    if (editPending) clearTimeout(editPending.timer);
+    editPending = { chain: c, timer: setTimeout(flushEditPending, 400) };
+    editState('Сохранение…');
+  }
+
+  function chipGroupHtml(list, values, path) {
+    return '<div class="chips dense">' + list.map(v => {
+      const on = values.indexOf(v) >= 0;
+      return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-cchip="' + U.esc(path) +
+        '" data-cval="' + U.esc(v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + U.esc(v) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function renderEditor(view, signal, id) {
+    let chainId = id;
+    let chain;
+    if (id === 'new') {
+      chain = D.data.blankChain(U.todayISO());
+      chain.id = U.uid();
+      chain.createdAt = Date.now();
+    } else {
+      chain = S().chain(id);
+      if (!chain) {
+        location.replace('#/chains');
+        return;
+      }
+    }
+    const Cc = C();
+
+    let html = '<div class="view-head"><h1>Разбор ситуации</h1>' +
+      '<p class="sub">Один разбор по шагам: что было фоном, что запустило и что помогло.</p></div>';
+    html += U.segSwitch('razbor', '#/chains');
+
+    html += '<div class="row between" style="margin-bottom:10px">' +
+      '<button type="button" class="btn small ghost" data-goto="#/chains">‹ Все разборы</button>' +
+      '<span class="save-state" data-savestate></span>' +
+      '</div>';
+
+    html += '<div class="card" data-chain-id="' + U.esc(chain.id) + '">' +
+      '<div class="field"><label class="field-label" for="cTitle">Короткое название</label>' +
+      '<input class="inp" id="cTitle" type="text" data-cfield="title" value="' + U.esc(chain.title || '') + '" placeholder="Например: ссора из-за опоздания"></div>' +
+      '<div class="field"><label class="field-label" for="cDate">Дата события</label>' +
+      '<input class="inp" id="cDate" type="date" data-cfield="date" value="' + U.esc(chain.date) + '" max="' + U.todayISO() + '"></div>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>1. Что было фоном</h3>' +
+      '<p class="hint">Уязвимость: сон, здоровье, голод, стресс, лекарства. Не оправдание — просто честная картина.</p>' +
+      chipGroupHtml(Cc.VULNERABILITY || [], chain.vuln || [], 'vuln') +
+      '<div class="field" style="margin-top:12px"><label class="field-label" for="cVulnText">Своими словами</label>' +
+      '<textarea class="area" id="cVulnText" data-cfield="vulnerability" rows="2" placeholder="Например: мало спал(а), накопилась усталость…">' + U.esc(chain.vulnerability || '') + '</textarea></div>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>2. Что запустило</h3>' +
+      '<p class="hint">Отметь категории триггера — так видно, что повторяется.</p>' +
+      '<div class="chips">' + (Cc.TRIGGER_CATEGORIES || []).map((t, i) => {
+        const v = String(i);
+        const on = (chain.triggers || []).indexOf(v) >= 0;
+        return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-cchip="triggers" data-cval="' + v + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + U.esc(t.title) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="field" style="margin-top:12px"><label class="field-label" for="cEvent">Что произошло</label>' +
+      '<textarea class="area" id="cEvent" data-cfield="event" rows="3" placeholder="Только факты, как камера: кто что сказал, что случилось">' + U.esc(chain.event) + '</textarea></div>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>3. Мысли</h3>' +
+      '<p class="hint">Что пронеслось в голове. Дословно, даже если стыдно.</p>' +
+      '<textarea class="area" data-cfield="thoughts" rows="3" placeholder="«Я никому не нужна», «он сейчас уйдёт»">' + U.esc(chain.thoughts) + '</textarea>' +
+      '<details class="sub" style="margin-top:8px"><summary>Частые искажения — что из этого похоже на правду?</summary>' +
+      '<div class="details-body"><div class="kv">' + (Cc.DISTORTIONS || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>4. Эмоция</h3>' +
+      '<p class="hint">Сначала та, что была в первую секунду, — она первичная. Вторичная — то, что пришло потом: стыд за слёзы, злость на себя.</p>' +
+      '<div class="chips" style="margin-bottom:10px">' +
+      '<button type="button" class="chip' + (chain.emotionKind === 'primary' ? ' is-on' : '') + '" data-ckind="primary">первичная</button>' +
+      '<button type="button" class="chip' + (chain.emotionKind === 'secondary' ? ' is-on' : '') + '" data-ckind="secondary">вторичная</button>' +
+      '</div>' +
+      '<textarea class="area" data-cfield="emotion" rows="3" placeholder="Что именно я чувствовал(а) и насколько сильно">' + U.esc(chain.emotions || chain.emotion || '') + '</textarea>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>5. Тело</h3>' +
+      '<textarea class="area" data-cfield="body" rows="2" placeholder="Сжатие в груди, жар в лице, ком в горле, трясутся руки">' + U.esc(chain.body) + '</textarea>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>6. Порыв</h3>' +
+      '<p class="hint">Что хотелось сделать — до того, как сделал(а).</p>' +
+      '<textarea class="area" data-cfield="urge" rows="2" placeholder="Закричать, уйти, написать десять сообщений, порезать себя">' + U.esc(chain.urge) + '</textarea>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>7. Действие</h3>' +
+      '<textarea class="area" data-cfield="action" rows="2" placeholder="Что я сделал(а) на самом деле">' + U.esc(chain.action) + '</textarea>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>8. Что это дало и чего стоило</h3>' +
+      '<p class="hint">Главный вопрос разбора: что стало легче сразу и чем это обернулось потом.</p>' +
+      '<div class="field"><label class="field-label" for="cGain">Сразу стало легче, потому что…</label>' +
+      '<textarea class="area" id="cGain" data-cfield="shortGain" rows="2" placeholder="отпустило, он остался, я почувствовал(а) контроль">' + U.esc(chain.shortGain || '') + '</textarea></div>' +
+      '<div class="field"><label class="field-label" for="cCost">А потом это стоило…</label>' +
+      '<textarea class="area" id="cCost" data-cfield="longCost" rows="2" placeholder="стыда, ссоры, шрамов, доверия">' + U.esc(chain.longCost || '') + '</textarea></div>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>9. Что защищало</h3>' +
+      '<p class="hint">Защитные механизмы включаются, чтобы не чувствовать слишком много. Здесь нет «плохих» — есть те, что дорого стоят.</p>' +
+      '<div class="section-title" style="margin:2px 0 6px">Дорого обходятся</div>' +
+      chipGroupHtml((Cc.DEFENSE_BAD || []).map(d => d.title), chain.defenses || [], 'defenses') +
+      '<details class="sub" style="margin-top:10px"><summary>Что они значат</summary>' +
+      '<div class="details-body"><div class="kv">' + (Cc.DEFENSE_BAD || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500;max-width:60%">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
+      '<details class="sub"><summary>Здоровые замены</summary>' +
+      '<div class="details-body"><div class="kv">' + (Cc.DEFENSE_GOOD || []).map(d => '<div class="kv-row"><span class="kv-key">' + U.esc(d.title) + '</span><span class="kv-val" style="font-weight:500;max-width:60%">' + U.esc(d.hint) + '</span></div>').join('') + '</div></div></details>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<h3>10. Навык и следующий шаг</h3>' +
+      '<div class="field"><label class="field-label" for="cSkill">Что помогло или могло бы помочь</label>' +
+      '<textarea class="area" id="cSkill" data-cfield="skill" rows="2" placeholder="Подышать, выйти на улицу, позвонить, проверить факты">' + U.esc(chain.skill) + '</textarea></div>' +
+      '<div class="field"><label class="field-label" for="cNext">В следующий раз попробую</label>' +
+      '<textarea class="area" id="cNext" data-cfield="next" rows="2" placeholder="Один конкретный шаг, а не «быть спокойнее»">' + U.esc(chain.next) + '</textarea></div>' +
+      '<div class="field"><label class="field-label" for="cOutcome">Итог</label>' +
+      '<input class="inp" id="cOutcome" type="text" data-cfield="outcome" value="' + U.esc(chain.outcome || '') + '" placeholder="Например: справился(ась) без самоповреждения"></div>' +
+      '</div>';
+
+    html += '<div class="row" style="margin-bottom:16px">' +
+      '<button type="button" class="btn danger small" data-cdelete>Удалить разбор</button>' +
+      '</div>';
+
+    html += '<p class="disclaimer">Разбор — это способ увидеть, а не приговор. Если после него становится только хуже, отложи его и вернись, когда будет ресурс.</p>';
+
+    view.innerHTML = html;
+    editStateEl = view.querySelector('[data-savestate]');
+
+    function setField(name, value) {
+      if (name === 'emotion') {
+        chain.emotion = value;
+        chain.emotions = value;
+      } else {
+        chain[name] = value;
+      }
+      if (chainId === 'new') {
+        // первый сохранённый разбор получает свой адрес, чтобы не создавать копии
+        chainId = chain.id;
+        if (S().saveChain(chain)) {
+          editState('Сохранено ✓');
+          history.replaceState(null, '', '#/chain/' + chain.id);
+        } else editState('Не сохранено — нет места', true);
+      } else {
+        scheduleEditSave(chain);
+      }
+    }
+
+    view.addEventListener('input', ev => {
+      const f = ev.target.closest('[data-cfield]');
+      if (f) {
+        const name = f.getAttribute('data-cfield');
+        if (name === 'date') return;
+        setField(name, f.value);
+      }
+    }, { signal });
+
+    view.addEventListener('change', ev => {
+      const f = ev.target.closest('[data-cfield]');
+      if (f && f.getAttribute('data-cfield') === 'date') {
+        const v = ev.target.value;
+        if (U.isISODate(v) && v <= U.todayISO()) {
+          chain.date = v;
+          if (chainId === 'new') chainId = chain.id;
+          saveEditNow(chain);
+        } else {
+          D.toast('Дата некорректна');
+          D.rerender();
+        }
+      }
+    }, { signal });
+
+    view.addEventListener('click', ev => {
+      const chip = ev.target.closest('[data-cchip]');
+      if (chip) {
+        const path = chip.getAttribute('data-cchip');
+        const val = chip.getAttribute('data-cval');
+        if (!Array.isArray(chain[path])) chain[path] = [];
+        const list = chain[path];
+        const i = list.indexOf(val);
+        if (i >= 0) list.splice(i, 1);
+        else list.push(val);
+        saveEditNow(chain);
+        D.rerender();
+        return;
+      }
+      const kind = ev.target.closest('[data-ckind]');
+      if (kind) {
+        const v = kind.getAttribute('data-ckind');
+        chain.emotionKind = chain.emotionKind === v ? '' : v;
+        saveEditNow(chain);
+        D.rerender();
+        return;
+      }
+      if (ev.target.closest('[data-cdelete]')) {
+        if (confirm('Удалить этот разбор?')) {
+          S().deleteChain(chain.id);
+          D.toast('Разбор удалён');
+          D.navigate('#/chains');
+        }
+      }
+    }, { signal });
+  }
+
+  function render(container, signal, param) {
+    if (param === 'new') {
+      renderEditor(container, signal, 'new');
+      return;
+    }
+    if (param) {
+      const id = Array.isArray(param) ? param[0] : param;
+      if (!S().chain(id)) {
+        location.replace('#/chains');
+        return;
+      }
+      renderEditor(container, signal, id);
+      return;
+    }
+    renderList(container, signal);
+  }
+
+  function flushPending() {
+    flushListPending();
+    flushEditPending();
+  }
+
   window.addEventListener('pagehide', flushPending);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushPending();
   });
 
   D.views = D.views || {};
-  D.views.chains = { render };
+  D.views.chains = { render, flushPending };
 })();
